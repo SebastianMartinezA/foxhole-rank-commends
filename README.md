@@ -56,14 +56,21 @@ número esté siempre que el juego escriba el rango.
    "Ejecutar de todas formas".
 4. Listo. El script te muestra qué pak leyó y qué pak escribió.
 
+**Después de cada actualización de Foxhole, volvé a correr `Instalar-Mod.bat`.** El mod
+lleva una copia completa del `.locres` de tu cliente, así que un parche del juego deja el
+mod mostrando los textos y los rangos de la versión anterior hasta que lo regeneres (son
+dos clics). Si el juego cambia el formato del pak, el instalador te lo dice en vez de
+escribir algo raro.
+
 Lee el pak del juego en streaming, no de una sola vez: el pak de Foxhole pasa los 2 GB y
 la API de .NET que lee archivos enteros no soporta eso.
 
-Usa Windows PowerShell, que ya viene en Windows 7/10/11. No hay que instalar Python ni
-nada más. Si Foxhole está en otra biblioteca de Steam (otro disco, por ejemplo D:), lo
-encuentra igual: mira el registro de Windows, el `libraryfolders.vdf` de cada biblioteca
-y todas las unidades. Si aún así no lo encuentra, te pide la ruta para pegar, y también
-podés pasarla a mano (sirve la carpeta del juego, la de `Paks` o el `.exe`):
+Usa Windows PowerShell, que ya viene en Windows 10 y 11 (pide 5.1 o más). No hay
+que instalar Python ni nada más. Si Foxhole está en otra biblioteca de Steam (otro
+disco, por ejemplo D:), lo encuentra igual: mira el registro de Windows, el
+`libraryfolders.vdf` de cada biblioteca y todas las unidades. Si aún así no lo
+encuentra, te pide la ruta para pegar, y también podés pasarla a mano (sirve la
+carpeta del juego, la de `Paks` o el `.exe`):
 
 ```
 powershell -ExecutionPolicy Bypass -File Install.ps1 -GameDir "D:\SteamLibrary\steamapps\common\Foxhole"
@@ -91,9 +98,13 @@ El mod es un solo asset de texto y el juego lo lee del pak. Si te paso un pak he
 otra versión, arrastro textos viejos. Construyéndolo en tu máquina, el script saca el
 `.locres` de tu propio `War-WindowsNoEditor.pak`, reescribe solo los 84 strings de rango
 y vuelve a armar el archivo. Los nombres de rango no están hardcodeados: se toma el
-nombre tal como lo escribe tu cliente y se le antepone el número.
+nombre tal como lo escribe tu cliente y se le agrega el número al lado.
 
 ## Desinstalar
+
+Lo más simple: doble clic en `Uninstall.bat` (no necesita Python).
+
+También sirve, desde PowerShell:
 
 ```
 powershell -ExecutionPolicy Bypass -File Install.ps1 -Uninstall
@@ -106,6 +117,10 @@ python foxhole_rank_commends.py --uninstall
 ```
 
 o simplemente borrá `War\Content\Paks\War-WindowsNoEditor_RankCommends_P.pak`.
+
+Si tenés otro mod de localización que también reemplaza `Foxhole-CodeStrings.locres`
+(por ejemplo un cambio de fuente o de idioma), los dos escriben el mismo asset y gana uno
+solo, el que Unreal monte último. No se rompe nada: se ve el texto de uno de los dos.
 
 ## Qué cambia y qué no
 
@@ -126,9 +141,10 @@ provide the player an unfair advantage are not included in this rule"*
   (https://foxholegame.com/faq).
 - El aviso de seguridad oficial pide no correr programas externos que alteren el cliente y
   menciona el riesgo de un ban por VAC
-  (https://foxholegame.com/post/notice-of-upcoming-security-changes). Esto no es un
-  programa externo ni una ventaja: es un pak de texto que el motor monta encima del pak
-  del juego.
+  (https://foxholegame.com/post/notice-of-upcoming-security-changes). Según cómo lo leo,
+  esto entra en la excepción de los mods que no dan ventaja: no es un programa separado
+  que corra en paralelo, es un pak de texto que el motor monta encima del pak del juego.
+  Es mi lectura, no una autorización del estudio: si te preocupa la cuenta, no lo instales.
 
 Hay cientos de mods publicados: la etiqueta `foxhole` de itch lista 246 (mapas, iconos,
 texturas y cambios de localización como éste). Aun así es un mod no oficial: usalo bajo tu
@@ -181,7 +197,9 @@ python foxhole_rank_commends.py --no-install --out mipak.pak
 
 No verificado (no hay Foxhole instalado acá): el render dentro del juego. El formato del
 pak y del locres está validado contra un mod real que hoy funciona en el cliente y contra
-un round-trip byte a byte.
+un round-trip byte a byte. Los dos instaladores se corrieron de punta a punta sobre un pak
+de prueba y generan el mismo `.pak` byte a byte, pero sobre PowerShell 7 en Linux: en
+Windows con PowerShell 5.1 no se ejecutaron todavía.
 
 ## Referencias
 

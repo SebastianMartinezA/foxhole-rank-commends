@@ -1,5 +1,32 @@
 # Changelog
 
+## 1.2.4
+
+Arreglos de la revisión previa a publicar (Opus + Neon). No cambia lo que hace el mod: el
+`.pak` generado es idéntico byte a byte al de 1.2.3 sobre el mismo pak de entrada.
+
+- `Uninstall.bat` ahora desinstala por PowerShell (`Install.ps1 -Uninstall`) y no exige
+  Python. Antes, quien instalaba con `Instalar-Mod.bat` no podía desinstalar con el botón.
+- `Install.bat` detecta Python ejecutándolo (`python -c "import sys"`) en vez de `where
+  python`, que en Windows 10/11 da por bueno el alias de la Microsoft Store; y devuelve el
+  código de salida real del script en vez de 0.
+- El instalador Python escribe a `.tmp` y renombra: si se corta a mitad no deja un `.pak`
+  truncado en `Paks`. También avisa si no puede escribir o borrar, en vez de tirar una traza.
+- El Python ya no toma otros `_P.pak` (paks de otros mods) como fuente del `.locres`, y
+  reporta el motivo cuando un pak no se puede leer en vez de tragárselo.
+- Registro de Steam: las claves de HKLM guardan `InstallPath`, no `SteamPath`. Ahora se
+  leen las dos.
+- PowerShell: `[System.IO.Path]::Combine` en vez de `Join-Path` al armar rutas de
+  bibliotecas, para que una biblioteca en un disco desconectado no corte el instalador.
+- PowerShell: se conserva la codificación UTF-16 original del string (antes se forzaba
+  ANSI) y la verificación posterior compara sin distinguir mayúsculas sólo donde debe.
+- Sólo se aceptan paks v1-v7 (Foxhole usa v3): v8+ se rechaza con un mensaje claro. Los
+  offsets de bloque relativos se aplican desde v5, como en UE4.
+- `.gitignore` excluye `*.pak` y `*.locres` para que un `git add .` no publique texto del
+  juego.
+- README: Windows 10/11 (no 7), aviso de reinstalar después de cada parche del juego,
+  `Uninstall.bat` documentado y nota sobre otros mods de localización.
+
 ## 1.2.3
 
 Primera versión publicada. Incluye:

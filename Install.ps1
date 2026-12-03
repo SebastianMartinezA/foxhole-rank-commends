@@ -38,7 +38,7 @@ trap {
     Write-Host ('ERROR: ' + $_.Exception.Message) -ForegroundColor Red
     exit 2
 }
-$ModVersion  = '1.2.3'
+$ModVersion  = '1.2.4'
 $ModFileName = 'War-WindowsNoEditor_RankCommends_P.pak'
 $Thresholds  = @(1, 4, 8, 20, 50, 100, 150, 200, 500, 800, 1200, 1800, 2700, 4000,
                  6000, 9000, 13500, 20000, 30000, 40000, 50000)
@@ -290,8 +290,9 @@ function Get-PakEntryHeaderLength {
 
 function Read-PakFooter {
     # No uso una tabla de tamanos por version: busco el magic hacia atras en los
-    # ultimos 512 bytes. Asi cubre v1..v11 (v8+ cambia el orden de los campos y
-    # v8 tiene dos variantes con tamanos distintos).
+    # ultimos 512 bytes. Soporta v1..v7; de v8 en adelante el footer cambia de
+    # layout (bloque de compression methods) y no esta implementado, asi que se
+    # rechaza con un mensaje claro en vez de leer offsets equivocados.
     param($Stream, [int64]$Length)
     $window = 512
     if ($Length -lt 64) { throw 'El pak es demasiado chico para ser un pak de Unreal.' }
@@ -313,6 +314,9 @@ function Read-PakFooter {
     }
     if (-not $found) {
         throw 'No parece un .pak de Unreal Engine (no encontre el magic del footer en los ultimos 512 bytes).'
+    }
+    if ($found.Version -gt 7) {
+        throw "El pak es v$($found.Version): este instalador soporta v1-v7 (Foxhole usa v3). Si el juego cambio el formato, hay que actualizar el mod."
     }
     return $found
 }
@@ -395,12 +399,12 @@ function Get-PakEntryBytes {
         for ($i = 0; $i -lt $count; $i++) {
             $bs = [System.BitConverter]::ToInt64($blkBuf, $q); $q += 8
             $be = [System.BitConverter]::ToInt64($blkBuf, $q); $q += 8
-            # desde v7 los offsets de bloque son relativos al inicio de la entrada
-            if ($Footer.Version -ge 7) { $bs += $Entry.Offset; $be += $Entry.Offset }
+            # desde v5 los offsets de bloque son relativos al inicio de la entrada
+            if ($Footer.Version -ge 5) { $bs += $Entry.Offset; $be += $Entry.Offset }
             $len = [int]($be - $bs)
             $chunk = Read-BytesAt -Stream $Stream -Offset $bs -Count $len
             $plain = Expand-DeflateBlock -Data $chunk -Start 0 -End $len
-            foreach ($x in $plain) { $out.Add($x) }
+            $out.AddRange([byte[]]$plain)
         }
         return , $out.ToArray()
     }
@@ -468,14 +472,17 @@ function New-Pak {
 function Get-SteamLibraryRoots {
     $steamDirs = New-Object System.Collections.Generic.List[string]
 
+    # HKCU guarda "SteamPath"; las claves de HKLM guardan "InstallPath".
     foreach ($key in @('HKCU:\Software\Valve\Steam',
                        'HKLM:\SOFTWARE\WOW6432Node\Valve\Steam',
                        'HKLM:\SOFTWARE\Valve\Steam')) {
-        try {
-            $v = (Get-ItemProperty -Path $key -Name SteamPath -ErrorAction Stop).SteamPath
-            if ($v) { $steamDirs.Add($v) }
+        foreach ($name in @('SteamPath', 'InstallPath')) {
+            try {
+                $v = (Get-ItemProperty -Path $key -Name $name -ErrorAction Stop).$name
+                if ($v) { $steamDirs.Add($v); break }
+            }
+            catch { }
         }
-        catch { }
     }
     foreach ($envName in @('ProgramFiles(x86)', 'ProgramFiles')) {
         $base = [Environment]::GetEnvironmentVariable($envName)
@@ -505,14 +512,21 @@ function Get-SteamLibraryRoots {
         if ($seen.ContainsKey($key)) { continue }
         $seen[$key] = $true
 
-        $roots.Add((Join-Path $sd 'steamapps'))
-        foreach ($vdf in @((Join-Path $sd 'steamapps\libraryfolders.vdf'),
-                           (Join-Path $sd 'config\libraryfolders.vdf'))) {
+        # [System.IO.Path]::Combine y no Join-Path: Join-Path falla en Windows
+        # PowerShell 5.1 si la letra de unidad no existe (una biblioteca de Steam
+        # en un disco desconectado), y con ErrorActionPreference=Stop eso corta
+        # todo el instalador.
+        $roots.Add([System.IO.Path]::Combine($sd, 'steamapps'))
+        foreach ($vdf in @([System.IO.Path]::Combine($sd, 'steamapps', 'libraryfolders.vdf'),
+                           [System.IO.Path]::Combine($sd, 'config', 'libraryfolders.vdf'))) {
             if (Test-Path -LiteralPath $vdf -PathType Leaf) {
-                $txt = [System.IO.File]::ReadAllText($vdf)
+                try {
+                    $txt = [System.IO.File]::ReadAllText($vdf)
+                }
+                catch { continue }
                 foreach ($m in [regex]::Matches($txt, '"path"\s+"([^"]+)"')) {
                     $lib = $m.Groups[1].Value.Replace('\\', '\')
-                    $roots.Add((Join-Path $lib 'steamapps'))
+                    $roots.Add([System.IO.Path]::Combine($lib, 'steamapps'))
                 }
             }
         }
@@ -524,7 +538,7 @@ function Get-CandidateGameDirs {
     $list = New-Object System.Collections.Generic.List[string]
     if ($env:OS -eq 'Windows_NT') {
         foreach ($r in (Get-SteamLibraryRoots)) {
-            $list.Add((Join-Path $r 'common\Foxhole'))
+            $list.Add([System.IO.Path]::Combine($r, 'common', 'Foxhole'))
         }
     }
     else {
@@ -582,13 +596,20 @@ function Find-PaksDir {
     else {
         $dirs = Get-CandidateGameDirs
     }
+    # prefiero una carpeta que tenga el pak base: una 'Paks' huerfana no sirve
+    # para instalar (pero si para desinstalar, asi que la guardo de reserva)
+    $fallback = $null
     foreach ($g in $dirs) {
         if (-not $g) { continue }
-        foreach ($pd in @((Join-Path $g 'War\Content\Paks'), (Join-Path $g 'War/Content/Paks'))) {
-            if (Test-Path -LiteralPath $pd -PathType Container) { return $pd }
+        $pd = [System.IO.Path]::Combine($g, 'War', 'Content', 'Paks')
+        if (Test-Path -LiteralPath $pd -PathType Container) {
+            if (-not $fallback) { $fallback = $pd }
+            if (Test-Path -LiteralPath ([System.IO.Path]::Combine($pd, 'War-WindowsNoEditor.pak')) -PathType Leaf) {
+                return $pd
+            }
         }
     }
-    return $null
+    return $fallback
 }
 
 function Get-PakCandidates {
@@ -674,8 +695,9 @@ if (-not $paksDir) {
     if (-not $paksDir) {
         Write-Host ''
         Write-Host 'Pasala a mano:' -ForegroundColor Yellow
-        Write-Host '  .\Install.ps1 -GameDir "D:\SteamLibrary\steamapps\common\Foxhole"'
-        Write-Host '  .\Install.ps1 -PakPath "D:\...\War\Content\Paks\War-WindowsNoEditor.pak"'
+        Write-Host '  powershell -ExecutionPolicy Bypass -File Install.ps1 -GameDir "D:\SteamLibrary\steamapps\common\Foxhole"'
+        Write-Host '  powershell -ExecutionPolicy Bypass -File Install.ps1 -PakPath "D:\...\War\Content\Paks\War-WindowsNoEditor.pak"'
+        Write-Host '  (o doble clic en Instalar-Mod.bat)'
         Write-Host ''
         exit 2
     }
@@ -726,14 +748,16 @@ $locres = Read-Locres -Data $found.Bytes
 $origCount = ($locres.Namespaces | ForEach-Object { $_.Entries.Count } | Measure-Object -Sum).Sum
 Write-Host "Locres: version $($locres.Version), $origCount strings" -ForegroundColor DarkGray
 
-# guardo copia de los valores originales para verificar despues que no toque nada mas
-$origValues = @{}
+# guardo copia de los valores originales para verificar despues que no toque nada mas.
+# Un @{} de PowerShell no distingue mayusculas y el locres si: diccionario ordinal.
+$origValues = New-Object 'System.Collections.Generic.Dictionary[string,string]' ([System.StringComparer]::Ordinal)
 foreach ($ns in $locres.Namespaces) {
     foreach ($e in $ns.Entries) { $origValues[$ns.Name + '::' + $e.Key] = $e.Value }
 }
 
 $rankRe = '^RankName(Abr|Full)([CW])(\d{2})$'
 $changed = 0
+$touched = New-Object 'System.Collections.Generic.HashSet[string]' ([System.StringComparer]::Ordinal)
 foreach ($ns in $locres.Namespaces) {
     foreach ($e in $ns.Entries) {
         $m = [regex]::Match($e.Key, $rankRe)
@@ -748,8 +772,12 @@ foreach ($ns in $locres.Namespaces) {
         if (-not $name) { continue }
 
         $total = ([int]$Thresholds[$idx - 1]).ToString('N0', $Inv)
-        $e.Value = '[' + $name + ' | ' + $total + '+]'
-        $e.Utf16 = $false          # el texto nuevo es ASCII, no hace falta UTF-16
+        $newValue = '[' + $name + ' | ' + $total + '+]'
+        # conservo la codificacion original: UE4 lee un largo positivo como ANSI
+        # (no UTF-8), asi que solo paso a UTF-16 si el texto nuevo no es ASCII
+        $e.Utf16 = $e.Utf16 -or ($newValue -match '[^\x00-\x7F]')
+        $e.Value = $newValue
+        [void]$touched.Add($ns.Name + '::' + $e.Key)
         $changed++
     }
 }
@@ -760,8 +788,8 @@ if ($changed -eq 0) {
 Write-Host "Rangos: $changed strings reescritos" -ForegroundColor DarkGray
 
 $newLocres = ConvertTo-Locres -Locres $locres
-# el pak del mod siempre va en v3: es el formato que usa el mod de referencia y
-# el que el juego acepta (probado en produccion); la version del pak base no importa
+# el pak del mod siempre va en v3: es el formato que usan los mods de referencia
+# de Foxhole y el que el cliente monta; la version del pak base no importa
 $newPak = New-Pak -EntryName $found.Name -Payload $newLocres -Mount $found.Mount -Version 3
 
 # --- verificacion: releer lo generado y comparar entrada por entrada ---
@@ -785,11 +813,13 @@ foreach ($ns in $checkLocres.Namespaces) {
     for ($k = 0; $k -lt $ns.Entries.Count; $k++) {
         $e = $ns.Entries[$k]
         $checkCount++
-        if ([regex]::IsMatch($e.Key, $rankRe)) {
+        $id = $ns.Name + '::' + $e.Key
+        if ($touched.Contains($id)) {
+            # solo las claves que efectivamente reescribimos tienen que estar decoradas
             if ($e.Value -match '^\[.+\| [0-9,]+\+\]$') { $rankOk++ } else { $badNonRank++ }
         }
         else {
-            if ($e.Value -ne $origValues[$ns.Name + '::' + $e.Key]) { $badNonRank++ }
+            if ($e.Value -cne $origValues[$id]) { $badNonRank++ }
         }
     }
     $i++
@@ -825,5 +855,5 @@ Write-Host "INSTALADO: $target" -ForegroundColor Green
 Write-Host (("Tamano:    {0:N0} bytes" -f $newPak.Length)) -ForegroundColor DarkGray
 Write-Host ''
 Write-Host 'Abri Foxhole. Los rangos ahora se leen asi: [Lt | 1,800+]' -ForegroundColor Green
-Write-Host 'Para desinstalar: .\Install.ps1 -Uninstall   (o borra el .pak)' -ForegroundColor DarkGray
+Write-Host 'Para desinstalar: doble clic en Uninstall.bat   (o borra el .pak)' -ForegroundColor DarkGray
 Write-Host ''

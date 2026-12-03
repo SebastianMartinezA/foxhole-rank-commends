@@ -24,7 +24,8 @@ Foxhole-CodeStrings.locres, which lives inside the game's own pak file
 Nothing else is touched: no gameplay values, no blueprints, no textures.
 Delete the generated .pak to uninstall.
 
-Stdlib only. Tested on Python 3.8+ (Windows / Linux).
+Stdlib only. Probado sobre un pak v3 de prueba (no dentro del juego). En Windows
+el camino recomendado es Instalar-Mod.bat (PowerShell), que no necesita Python.
 """
 
 import argparse
@@ -36,7 +37,7 @@ import struct
 import sys
 import zlib
 
-MOD_VERSION = "1.2.3"
+MOD_VERSION = "1.2.4"
 
 # ----------------------------------------------------------------------------
 # Rank data (verified against the official Foxhole wiki, Rank & Level, 1.64-1.67
@@ -319,44 +320,46 @@ class Locres:
 
 
 # ----------------------------------------------------------------------------
-# .pak  (read: v1-v11 uncompressed + zlib; write: v3, same shape as the
+# .pak  (read: v1-v7 uncompressed + zlib; write: v3, same shape as the
 #        reference client-side Foxhole mods, verified against a working one)
+#
+# v8+ cambia el layout del footer (bloque de compression methods) y trae el
+# indice codificado de v10/v11. No esta implementado: se rechaza con un
+# mensaje claro en vez de leer offsets equivocados.
 # ----------------------------------------------------------------------------
 
+SUPPORTED_PAK_VERSIONS = range(1, 8)
+
+
 def pak_read_footer(data):
-    for ver in (11, 10, 9, 8, 7, 6, 5, 4, 3, 2, 1):
-        if ver >= 8:
-            size = 16 + 160 + 1 + 4 + 4 + 8 + 8 + 20
-        elif ver >= 7:
-            size = 16 + 1 + 4 + 4 + 8 + 8 + 20
-        elif ver == 4:
-            size = 1 + 4 + 4 + 8 + 8 + 20
-        else:
-            size = 4 + 4 + 8 + 8 + 20
-        if len(data) < size:
+    """Ubica el footer buscando el magic en los ultimos 512 bytes."""
+    start = max(0, len(data) - 512)
+    found = None
+    for i in range(start, len(data) - 31):
+        if data[i:i + 4] != struct.pack("<I", PAK_MAGIC):
             continue
-        r = Reader(data, len(data) - size)
-        if ver >= 8:
-            r.raw(16)
-            r.raw(160)
-            r.u8()
-        elif ver >= 7:
-            r.raw(16)
-            r.u8()
-        elif ver == 4:
-            r.u8()
-        magic = r.u32()
-        v = r.i32()
-        if magic == PAK_MAGIC and v == ver:
-            return {
-                "version": v,
-                "encrypted": False,
-                "index_offset": r.i64(),
-                "index_size": r.i64(),
-                "index_hash": r.raw(20),
-                "footer_offset": len(data) - size,
-            }
-    raise ValueError("not an Unreal .pak file (magic/version not found)")
+        ver = struct.unpack_from("<i", data, i + 4)[0]
+        if ver < 1 or ver > 11:
+            continue
+        idx_off, idx_size = struct.unpack_from("<qq", data, i + 8)
+        if idx_off < 0 or idx_size <= 0 or idx_off + idx_size > len(data):
+            continue
+        found = (ver, idx_off, idx_size, i)
+    if not found:
+        raise ValueError("not an Unreal .pak file (magic/version not found)")
+    ver, idx_off, idx_size, off = found
+    if ver not in SUPPORTED_PAK_VERSIONS:
+        raise ValueError(
+            "pak v%d: este script soporta v1-v7 (el cliente de Foxhole usa v3). "
+            "Si el juego cambio el formato, hay que actualizar el mod." % ver)
+    return {
+        "version": ver,
+        "encrypted": False,
+        "index_offset": idx_off,
+        "index_size": idx_size,
+        "index_hash": data[off + 24:off + 44],
+        "footer_offset": off,
+    }
 
 
 def pak_read_index(data, footer):
@@ -403,10 +406,23 @@ def pak_extract(data, footer, entry):
                 r.i64()
         r.u8()
         r.u32()
+    if entry.get("flags", 0) & 1:
+        raise ValueError("entry '%s' is encrypted; cannot read it"
+                         % entry.get("name", "?"))
+    if entry["cmeth"] not in (0, 1):
+        raise ValueError("unsupported compression method %d in '%s'"
+                         % (entry["cmeth"], entry.get("name", "?")))
     if entry["cmeth"] == 0:
+        if r.p + entry["size"] > len(data):
+            raise ValueError("truncated pak: entry '%s' runs past the end of the file"
+                             % entry.get("name", "?"))
         return data[r.p:r.p + entry["size"]]
     out = bytearray()
     for start, end in entry["blocks"]:
+        # desde v5 los offsets de bloque son relativos al inicio de la entrada
+        if footer["version"] >= 5:
+            start += entry["offset"]
+            end += entry["offset"]
         out += zlib.decompress(data[start:end])
     return bytes(out)
 
@@ -457,18 +473,21 @@ def _steam_roots_windows():
     """Every Steam library root we can find on Windows, C: or any other disk."""
     steam_dirs = []
     # 1. registry: where Steam itself is installed (often not on C:)
+    #    HKCU guarda "SteamPath"; las claves de HKLM guardan "InstallPath".
     try:
         import winreg
         for hive, key in ((winreg.HKEY_CURRENT_USER, r"Software\Valve\Steam"),
                           (winreg.HKEY_LOCAL_MACHINE, r"SOFTWARE\WOW6432Node\Valve\Steam"),
                           (winreg.HKEY_LOCAL_MACHINE, r"SOFTWARE\Valve\Steam")):
-            try:
-                with winreg.OpenKey(hive, key) as k:
-                    v = winreg.QueryValueEx(k, "SteamPath")[0]
-                    if v:
-                        steam_dirs.append(v.replace("/", "\\"))
-            except OSError:
-                continue
+            for value_name in ("SteamPath", "InstallPath"):
+                try:
+                    with winreg.OpenKey(hive, key) as k:
+                        v = winreg.QueryValueEx(k, value_name)[0]
+                        if v:
+                            steam_dirs.append(v.replace("/", "\\"))
+                            break
+                except OSError:
+                    continue
     except Exception:
         pass
     # 2. the usual install spots
@@ -576,7 +595,8 @@ def find_game_pak(explicit_game=None, explicit_pak=None):
         # biggest .pak in the folder, which is always the base game pak
         if os.path.isdir(paks_dir):
             candidates = [os.path.join(paks_dir, f) for f in os.listdir(paks_dir)
-                          if f.lower().endswith(".pak") and "_P" not in f]
+                          if f.lower().endswith(".pak")
+                          and not f.lower().endswith("_p.pak")]   # paks de mods
             if candidates:
                 candidates.sort(key=lambda f: os.path.getsize(f), reverse=True)
                 return candidates[0]
@@ -643,13 +663,14 @@ def verify(locres, changes):
     if len(a) != len(b):
         problems.append("round-trip changed entry count")
 
-    # 2. no collisions introduced in the shared string table
-    values = {}
-    for ns, e in roundtrip.iter_entries():
-        values.setdefault(e.value, 0)
-        values[e.value] += 1
-    if any(v == 0 for v in values.values()):
-        problems.append("string table has a zero-refcount entry")
+    # 2. cada valor nuevo lleva el formato y el umbral correcto de la tabla
+    dec = re.compile(r"^\[(.*) \| ([0-9,]+)\+\]$")
+    for _e, _old, new, (_kind, _fac, _num, info) in changes:
+        m = dec.match(new)
+        if not m:
+            problems.append("valor sin formato: %r" % new)
+        elif m.group(2).replace(",", "") != str(info["total"]):
+            problems.append("umbral distinto al de la tabla en %r" % new)
 
     return problems
 
@@ -685,7 +706,12 @@ def cmd_uninstall(args):
         return 2
     target = os.path.join(os.path.dirname(pak), MOD_PAK_NAME)
     if os.path.isfile(target):
-        os.remove(target)
+        try:
+            os.remove(target)
+        except OSError as exc:
+            print("ERROR: no pude borrar %s (%s)" % (target, exc))
+            print("       Cerra Foxhole y volve a intentar; si sigue, borralo a mano.")
+            return 3
         print("Removed %s" % target)
     else:
         print("Nothing to remove (%s not present)." % target)
@@ -725,7 +751,9 @@ def main(argv=None):
     if args.locres:
         locres_bytes = open(args.locres, "rb").read()
         source_desc = args.locres
-        install_paks_dir = os.path.dirname(os.path.abspath(args.locres))
+        # --locres parchea un archivo suelto: no hay juego donde instalar, asi
+        # que el .pak sale al lado del script y no se anuncia como instalado
+        install_paks_dir = None
     else:
         pak = find_game_pak(args.game_dir, args.pak)
         if not pak:
@@ -756,25 +784,31 @@ def main(argv=None):
         candidates = [pak]
         try:
             others = [os.path.join(paks_dir, f) for f in os.listdir(paks_dir)
-                      if f.lower().endswith(".pak") and os.path.join(paks_dir, f) != pak]
+                      if f.lower().endswith(".pak")
+                      and not f.lower().endswith("_p.pak")   # paks de mods
+                      and os.path.join(paks_dir, f) != pak]
             others.sort(key=os.path.getsize, reverse=True)
             candidates += others
         except OSError:
             pass
 
+        skipped = []
         for cand in candidates:
             try:
                 data = open(cand, "rb").read()
                 footer = pak_read_footer(data)
                 if footer.get("encrypted"):
+                    skipped.append((cand, "indice encriptado"))
                     continue
                 mount, entries = pak_read_index(data, footer)
-            except Exception:
+                match = find_locres_entry(mount, entries)
+                if match is None:
+                    continue
+                locres_bytes = pak_extract(data, footer, match)
+            except Exception as exc:
+                # no lo tragamos: si el pak base no se pudo leer, hay que decirlo
+                skipped.append((cand, str(exc) or exc.__class__.__name__))
                 continue
-            match = find_locres_entry(mount, entries)
-            if match is None:
-                continue
-            locres_bytes = pak_extract(data, footer, match)
             install_paks_dir = paks_dir
             source_desc = "%s :: %s" % (os.path.basename(cand), match["name"])
             print("Game pak: %s" % cand)
@@ -784,6 +818,8 @@ def main(argv=None):
         if locres_bytes is None:
             print("ERROR: Foxhole-CodeStrings.locres not found in any pak under\n"
                   "       %s" % paks_dir)
+            for cand, why in skipped:
+                print("  - %s: %s" % (os.path.basename(cand), why))
             return 2
 
     if args.extract:
@@ -871,9 +907,26 @@ def main(argv=None):
     else:
         out_path = os.path.join(install_paks_dir, MOD_PAK_NAME)
 
-    os.makedirs(os.path.dirname(os.path.abspath(out_path)) or ".", exist_ok=True)
-    with open(out_path, "wb") as fh:
-        fh.write(pak_bytes)
+    out_dir = os.path.dirname(os.path.abspath(out_path)) or "."
+    os.makedirs(out_dir, exist_ok=True)
+    # escribir a .tmp y renombrar: si se corta a mitad, el .pak bueno sigue ahi
+    tmp_path = out_path + ".tmp"
+    try:
+        with open(tmp_path, "wb") as fh:
+            fh.write(pak_bytes)
+            fh.flush()
+            os.fsync(fh.fileno())
+        os.replace(tmp_path, out_path)
+    except OSError as exc:
+        try:
+            if os.path.exists(tmp_path):
+                os.remove(tmp_path)
+        except OSError:
+            pass
+        print("ERROR: no pude escribir %s (%s)" % (out_path, exc))
+        print("       Cerra Foxhole y volve a intentar; si sigue, corre como "
+              "administrador.")
+        return 3
 
     print("\nBuilt: %s (%d bytes, %d entries, mount %r)"
           % (out_path, len(pak_bytes), len(ents2), mount2))
