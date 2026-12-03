@@ -1,0 +1,829 @@
+#Requires -Version 5.1
+<#
+    Foxhole Rank Commends - constructor del mod (PowerShell, sin Python)
+
+    Reescribe los textos de rango del cliente para que al lado del rango aparezca
+    el minimo acumulado de commends necesario, por ejemplo:
+
+        [Lt | 1,800+]
+
+    Como funciona
+    -------------
+    Todo el mod es un solo asset: War/Content/Localization/Foxhole-CodeStrings/en/
+    Foxhole-CodeStrings.locres, que vive adentro del pak del juego. Este script:
+
+      1. encuentra tu instalacion de Foxhole (registro de Windows, libraryfolders.vdf
+         de cada biblioteca de Steam y todas las unidades del disco),
+      2. saca el .locres del pak del juego, asi usa exactamente los textos de TU
+         version (no hay nada hardcodeado ni viejo),
+      3. reescribe solo los 84 strings de rango (Abr/Full x Warden/Colonial x 21),
+      4. empaqueta War-WindowsNoEditor_RankCommends_P.pak y lo deja en
+         War\Content\Paks\.
+
+    No toca gameplay, blueprints ni texturas. Borrar el .pak desinstala.
+#>
+[CmdletBinding()]
+param(
+    [string]$GameDir = '',
+    [string]$PakPath = '',
+    [switch]$Uninstall,
+    [switch]$DryRun
+)
+
+$ErrorActionPreference = 'Stop'
+
+# errores con mensaje limpio en vez de un stack de .NET
+trap {
+    Write-Host ''
+    Write-Host ('ERROR: ' + $_.Exception.Message) -ForegroundColor Red
+    exit 2
+}
+$ModVersion  = '1.2.3'
+$ModFileName = 'War-WindowsNoEditor_RankCommends_P.pak'
+$Thresholds  = @(1, 4, 8, 20, 50, 100, 150, 200, 500, 800, 1200, 1800, 2700, 4000,
+                 6000, 9000, 13500, 20000, 30000, 40000, 50000)
+$LocresMagic = [byte[]](0x0E, 0x14, 0x74, 0x75, 0x67, 0x4A, 0x03, 0xFC, 0x4A, 0x15, 0x90, 0x9D, 0xC3, 0x37, 0x7F, 0x1B)
+$PakMagic    = 0x5A6F12E1
+$Inv         = [System.Globalization.CultureInfo]::InvariantCulture
+# en Windows PowerShell 5.1 la compresion no viene cargada por defecto
+try { Add-Type -AssemblyName System.IO.Compression -ErrorAction Stop } catch { }
+$Utf8        = [System.Text.Encoding]::UTF8
+$Unicode     = [System.Text.Encoding]::Unicode
+
+# ------------------------------------------------------------- fstrings ----
+function Read-FString {
+    param([byte[]]$Data, [ref]$Pos)
+    $n = [System.BitConverter]::ToInt32($Data, $Pos.Value)
+    $Pos.Value += 4
+    if ($n -eq 0) { return '' }
+    if ($n -gt 0) {
+        $s = $Utf8.GetString($Data, $Pos.Value, $n - 1)
+        $Pos.Value += $n
+        return $s
+    }
+    $len = (-$n) * 2
+    $s = $Unicode.GetString($Data, $Pos.Value, $len - 2)
+    $Pos.Value += $len
+    return $s
+}
+
+function Read-FStringEx {
+    # igual que Read-FString pero tambien dice si el string estaba en UTF-16,
+    # para poder reescribirlo con la misma codificacion y no cambiar bytes de mas
+    param([byte[]]$Data, [ref]$Pos)
+    $n = [System.BitConverter]::ToInt32($Data, $Pos.Value)
+    $Pos.Value += 4
+    if ($n -eq 0) { return [pscustomobject]@{ Text = ''; Utf16 = $false } }
+    if ($n -gt 0) {
+        $s = $Utf8.GetString($Data, $Pos.Value, $n - 1)
+        $Pos.Value += $n
+        return [pscustomobject]@{ Text = $s; Utf16 = $false }
+    }
+    $len = (-$n) * 2
+    $s = $Unicode.GetString($Data, $Pos.Value, $len - 2)
+    $Pos.Value += $len
+    return [pscustomobject]@{ Text = $s; Utf16 = $true }
+}
+
+function Write-FStringEnc {
+    param($Writer, [string]$Text, [bool]$Utf16)
+    if ($Text.Length -eq 0) { $Writer.Write([int]0); return }
+    if ($Utf16) {
+        $bytes = $Unicode.GetBytes($Text)
+        $Writer.Write([int](-($Text.Length + 1)))
+        $Writer.Write($bytes)
+        $Writer.Write([byte]0)
+        $Writer.Write([byte]0)
+        return
+    }
+    $bytes = $Utf8.GetBytes($Text)
+    $Writer.Write([int]($bytes.Length + 1))
+    $Writer.Write($bytes)
+    $Writer.Write([byte]0)
+}
+
+function Write-FString {
+    param($Writer, [string]$Text)
+    $bytes = $Utf8.GetBytes($Text)
+    if ($bytes.Length -eq 0) { $Writer.Write([int]0); return }
+    $Writer.Write([int]($bytes.Length + 1))
+    $Writer.Write($bytes)
+    $Writer.Write([byte]0)
+}
+
+# ---------------------------------------------------------------- locres ---
+# Devuelve @{ Version; Namespaces = @( @{ Name; Entries = @( @{ Key; Hash; Value } ) } ) }
+function Read-Locres {
+    param([byte[]]$Data)
+
+    $pos = 0
+    $version = 0
+    $isMagic = ($Data.Length -ge 17)
+    if ($isMagic) {
+        for ($i = 0; $i -lt 16; $i++) {
+            if ($Data[$i] -ne $LocresMagic[$i]) { $isMagic = $false; break }
+        }
+    }
+    if ($isMagic) { $version = [int]$Data[16]; $pos = 17 }
+
+
+    $strings = @()
+    if ($version -ge 1) {
+        $stOff = [System.BitConverter]::ToInt64($Data, $pos)
+        $pos += 8
+        $save = $pos
+        $pos = [int]$stOff
+        $count = [System.BitConverter]::ToInt32($Data, $pos)
+        $pos += 4
+        $list = New-Object System.Collections.Generic.List[object]
+        for ($i = 0; $i -lt $count; $i++) {
+            $ref = $pos
+            $list.Add((Read-FStringEx -Data $Data -Pos ([ref]$ref)))
+            $pos = $ref
+            if ($version -ge 2) { $pos += 4 }   # refcount
+        }
+        $strings = $list.ToArray()
+        $pos = $save
+    }
+
+    if ($version -ge 2) { $pos += 4 }            # total entry count
+    $nsCount = [System.BitConverter]::ToInt32($Data, $pos)
+    $pos += 4
+
+    $namespaces = New-Object System.Collections.Generic.List[object]
+    for ($n = 0; $n -lt $nsCount; $n++) {
+        $nsHash = [uint32]0
+        if ($version -ge 2) { $nsHash = [System.BitConverter]::ToUInt32($Data, $pos); $pos += 4 }
+        $p = $pos
+        $nsName = Read-FString -Data $Data -Pos ([ref]$p)
+        $pos = $p
+        $keyCount = [System.BitConverter]::ToInt32($Data, $pos)
+        $pos += 4
+
+        $entries = New-Object System.Collections.Generic.List[object]
+        for ($k = 0; $k -lt $keyCount; $k++) {
+            $keyHash = [uint32]0
+            if ($version -ge 2) { $keyHash = [System.BitConverter]::ToUInt32($Data, $pos); $pos += 4 }
+            $p = $pos
+            $key = Read-FString -Data $Data -Pos ([ref]$p)
+            $pos = $p
+            $srcHash = [System.BitConverter]::ToUInt32($Data, $pos)
+            $pos += 4
+            if ($version -ge 1) {
+                $idx = [System.BitConverter]::ToInt32($Data, $pos)
+                $pos += 4
+                $value = $strings[$idx].Text
+                $valueUtf16 = $strings[$idx].Utf16
+            }
+            else {
+                $p = $pos
+                $raw = Read-FStringEx -Data $Data -Pos ([ref]$p)
+                $pos = $p
+                $value = $raw.Text
+                $valueUtf16 = $raw.Utf16
+            }
+            $entries.Add([pscustomobject]@{ Key = $key; KeyHash = $keyHash; Hash = $srcHash; Value = $value; Utf16 = $valueUtf16 })
+        }
+        $namespaces.Add([pscustomobject]@{ Name = $nsName; NameHash = $nsHash; Entries = $entries })
+    }
+
+    return [pscustomobject]@{ Version = $version; Namespaces = $namespaces }
+}
+
+function ConvertTo-Locres {
+    param($Locres)
+
+    $version = $Locres.Version
+    $ms = New-Object System.IO.MemoryStream
+    $w  = New-Object System.IO.BinaryWriter($ms)
+
+    $w.Write($LocresMagic)
+    $w.Write([byte]$version)
+    $w.Write([long]0)                              # stringTableOffset (se parchea al final)
+    if ($version -ge 2) { $w.Write([int]0) }       # total entry count (idem)
+    $w.Write([int]$Locres.Namespaces.Count)
+
+    $table = New-Object System.Collections.Generic.List[object]
+    # ojo: los @{} de PowerShell no distinguen mayusculas, y aca "Accept" y "ACCEPT"
+    # son strings distintos. Diccionario ordinal para que no se pisen.
+    $indexOf = New-Object 'System.Collections.Generic.Dictionary[string,int]' ([System.StringComparer]::Ordinal)
+    $nEntries = 0
+
+    foreach ($ns in $Locres.Namespaces) {
+        if ($version -ge 2) { $w.Write([uint32]$ns.NameHash) }
+        Write-FString -Writer $w -Text $ns.Name
+        $w.Write([int]$ns.Entries.Count)
+        foreach ($e in $ns.Entries) {
+            if ($version -ge 2) { $w.Write([uint32]$e.KeyHash) }
+            Write-FString -Writer $w -Text $e.Key
+            $w.Write([uint32]$e.Hash)
+            if ($version -ge 1) {
+                if ($indexOf.ContainsKey($e.Value)) {
+                    $idx = [int]$indexOf[$e.Value]
+                    $table[$idx].Ref = [int]$table[$idx].Ref + 1
+                }
+                else {
+                    $idx = [int]$table.Count
+                    $indexOf[$e.Value] = $idx
+                    $table.Add([pscustomobject]@{ Text = $e.Value; Ref = 1; Utf16 = $e.Utf16 })
+                }
+                $w.Write([int]$idx)
+            }
+            else {
+                Write-FString -Writer $w -Text $e.Value
+            }
+            $nEntries++
+        }
+    }
+
+    $stOff = [long]$ms.Position
+    $w.Write([int]$table.Count)
+    foreach ($t in $table) {
+        Write-FStringEnc -Writer $w -Text $t.Text -Utf16 $t.Utf16
+        if ($version -ge 2) { $w.Write([int]$t.Ref) }
+    }
+    $w.Flush()
+
+    $out = $ms.ToArray()
+    [Array]::Copy([System.BitConverter]::GetBytes($stOff), 0, $out, 17, 8)
+    if ($version -ge 2) {
+        [Array]::Copy([System.BitConverter]::GetBytes([int]$nEntries), 0, $out, 25, 4)
+    }
+    $w.Dispose()
+    $ms.Dispose()
+    return , $out
+}
+
+# ------------------------------------------------------------------- pak ---
+function Read-BytesAt {
+    # Lee exactamente Count bytes en Offset. Se usa un FileStream en vez de
+    # [System.IO.File]::ReadAllBytes porque .NET Framework no puede tener un
+    # byte[] de mas de 2 GB y el pak de Foxhole pasa ese tamano.
+    param($Stream, [int64]$Offset, [int]$Count)
+    if ($Count -le 0) { return , (New-Object 'byte[]' 0) }
+    $Stream.Position = $Offset
+    $buf = New-Object 'byte[]' $Count
+    $read = 0
+    while ($read -lt $Count) {
+        $n = $Stream.Read($buf, $read, $Count - $read)
+        if ($n -le 0) { throw "El pak esta truncado: esperaba $Count bytes en el offset $Offset." }
+        $read += $n
+    }
+    return , $buf
+}
+
+function Open-PakFile {
+    param([string]$Path)
+    # FileShare ReadWrite para no impedir que Steam toque el archivo
+    return (New-Object System.IO.FileStream($Path,
+        [System.IO.FileMode]::Open, [System.IO.FileAccess]::Read, [System.IO.FileShare]::ReadWrite))
+}
+
+function Get-PakEntryHeaderLength {
+    param($Footer)
+    $len = 8 + 8 + 8 + 4
+    if ($Footer.Version -le 1) { $len += 8 }
+    $len += 20
+    if ($Footer.Version -ge 3) { $len += 1 + 4 }
+    return $len
+}
+
+function Read-PakFooter {
+    # No uso una tabla de tamanos por version: busco el magic hacia atras en los
+    # ultimos 512 bytes. Asi cubre v1..v11 (v8+ cambia el orden de los campos y
+    # v8 tiene dos variantes con tamanos distintos).
+    param($Stream, [int64]$Length)
+    $window = 512
+    if ($Length -lt 64) { throw 'El pak es demasiado chico para ser un pak de Unreal.' }
+    if ($Length -lt $window) { $window = [int]$Length }
+    $start = $Length - $window
+    $buf = Read-BytesAt -Stream $Stream -Offset $start -Count $window
+
+    $found = $null
+    for ($i = 0; $i -le ($buf.Length - 32); $i++) {
+        if ([System.BitConverter]::ToUInt32($buf, $i) -ne $PakMagic) { continue }
+        $v = [System.BitConverter]::ToInt32($buf, $i + 4)
+        if ($v -lt 1 -or $v -gt 11) { continue }
+        $idxOff  = [System.BitConverter]::ToInt64($buf, $i + 8)
+        $idxSize = [System.BitConverter]::ToInt64($buf, $i + 16)
+        if ($idxOff -lt 0 -or $idxSize -le 0) { continue }
+        if (($idxOff + $idxSize) -gt $Length) { continue }
+        # me quedo con el ultimo match valido (el mas cercano al final)
+        $found = [pscustomobject]@{ Version = $v; IndexOffset = $idxOff; IndexSize = $idxSize }
+    }
+    if (-not $found) {
+        throw 'No parece un .pak de Unreal Engine (no encontre el magic del footer en los ultimos 512 bytes).'
+    }
+    return $found
+}
+
+function Read-PakIndex {
+    param($Stream, $Footer)
+    $Data = Read-BytesAt -Stream $Stream -Offset $Footer.IndexOffset -Count ([int]$Footer.IndexSize)
+    $pos = 0
+    $tmp = $pos
+    $mount = Read-FString -Data $Data -Pos ([ref]$tmp)
+    $pos = $tmp
+    $count = [System.BitConverter]::ToInt32($Data, $pos)
+    $pos += 4
+
+    $entries = New-Object System.Collections.Generic.List[object]
+    for ($i = 0; $i -lt $count; $i++) {
+        $tmp = $pos
+        $name = Read-FString -Data $Data -Pos ([ref]$tmp)
+        $pos = $tmp
+        $offset = [System.BitConverter]::ToInt64($Data, $pos); $pos += 8
+        $size   = [System.BitConverter]::ToInt64($Data, $pos); $pos += 8
+        $usize  = [System.BitConverter]::ToInt64($Data, $pos); $pos += 8
+        $cmeth  = [System.BitConverter]::ToInt32($Data, $pos); $pos += 4
+        if ($Footer.Version -le 1) { $pos += 8 }
+        $pos += 20                                        # sha1
+        $flags = 0
+        if ($Footer.Version -ge 3) {
+            if ($cmeth -ne 0) {
+                $blocks = [System.BitConverter]::ToInt32($Data, $pos)
+                $pos += 4 + (16 * $blocks)
+            }
+            $flags = [int]$Data[$pos]                     # bit 0 = encriptado
+            $pos += 1 + 4                                 # flags + block size
+        }
+        $entries.Add([pscustomobject]@{
+            Name = $name; Offset = $offset; Size = $size; Usize = $usize; CMeth = $cmeth; Flags = $flags
+        })
+    }
+    return [pscustomobject]@{ Mount = $mount; Entries = $entries }
+}
+
+function Expand-DeflateBlock {
+    param([byte[]]$Data, [int]$Start, [int]$End)
+    # bloque zlib: 2 bytes de header + deflate crudo + 4 de adler32
+    $ms = New-Object System.IO.MemoryStream
+    $ms.Write($Data, $Start + 2, $End - $Start - 6)
+    $ms.Position = 0
+    $ds = New-Object System.IO.Compression.DeflateStream($ms, [System.IO.Compression.CompressionMode]::Decompress)
+    $out = New-Object System.IO.MemoryStream
+    $ds.CopyTo($out)
+    $ds.Dispose(); $ms.Dispose()
+    $bytes = $out.ToArray()
+    $out.Dispose()
+    return , $bytes
+}
+
+function Get-PakEntryBytes {
+    param($Stream, $Footer, $Entry)
+
+    if ($Entry.PSObject.Properties['Flags'] -and ($Entry.Flags -band 1)) {
+        throw "La entrada '$($Entry.Name)' esta encriptada: no la puedo leer."
+    }
+    if ($Entry.CMeth -ne 0 -and $Entry.CMeth -ne 1) {
+        throw "Compresion no soportada (metodo $($Entry.CMeth)) en '$($Entry.Name)'."
+    }
+
+    $hdrLen = Get-PakEntryHeaderLength -Footer $Footer
+
+    if ($Entry.CMeth -eq 1) {
+        # zlib por bloques: la lista de bloques esta en la cabecera de la entrada
+        $base = 8 + 8 + 8 + 4
+        if ($Footer.Version -le 1) { $base += 8 }
+        $base += 20                                        # sin flags ni block size
+        $hdr = Read-BytesAt -Stream $Stream -Offset $Entry.Offset -Count ($base + 4)
+        $count = [System.BitConverter]::ToInt32($hdr, $base)
+        if ($count -le 0) { throw "La entrada '$($Entry.Name)' no tiene bloques de compresion." }
+        $blkBuf = Read-BytesAt -Stream $Stream -Offset ($Entry.Offset + $base + 4) -Count (16 * $count)
+        $out = New-Object System.Collections.Generic.List[byte]
+        $q = 0
+        for ($i = 0; $i -lt $count; $i++) {
+            $bs = [System.BitConverter]::ToInt64($blkBuf, $q); $q += 8
+            $be = [System.BitConverter]::ToInt64($blkBuf, $q); $q += 8
+            # desde v7 los offsets de bloque son relativos al inicio de la entrada
+            if ($Footer.Version -ge 7) { $bs += $Entry.Offset; $be += $Entry.Offset }
+            $len = [int]($be - $bs)
+            $chunk = Read-BytesAt -Stream $Stream -Offset $bs -Count $len
+            $plain = Expand-DeflateBlock -Data $chunk -Start 0 -End $len
+            foreach ($x in $plain) { $out.Add($x) }
+        }
+        return , $out.ToArray()
+    }
+
+    return , (Read-BytesAt -Stream $Stream -Offset ($Entry.Offset + $hdrLen) -Count ([int]$Entry.Size))
+}
+
+function New-Pak {
+    param([string]$EntryName, [byte[]]$Payload, [string]$Mount = '../../../', [int]$Version = 3)
+
+    $body  = New-Object System.IO.MemoryStream
+    $bw    = New-Object System.IO.BinaryWriter($body)
+    $idx   = New-Object System.IO.MemoryStream
+    $iw    = New-Object System.IO.BinaryWriter($idx)
+
+    $offset = [long]0
+    $sha1 = [System.Security.Cryptography.SHA1]::Create()
+    $digest = $sha1.ComputeHash($Payload)
+    $sha1.Dispose()
+
+    $bw.Write([long]$offset)
+    $bw.Write([long]$Payload.Length)
+    $bw.Write([long]$Payload.Length)
+    $bw.Write([int]0)
+    $bw.Write($digest)
+    if ($Version -ge 3) { $bw.Write([byte]0); $bw.Write([uint32]0) }
+    $bw.Write($Payload)
+
+    Write-FString -Writer $iw -Text $Mount
+    $iw.Write([int]1)
+    Write-FString -Writer $iw -Text $EntryName
+    $iw.Write([long]$offset)
+    $iw.Write([long]$Payload.Length)
+    $iw.Write([long]$Payload.Length)
+    $iw.Write([int]0)
+    $iw.Write($digest)
+    if ($Version -ge 3) { $iw.Write([byte]0); $iw.Write([uint32]0) }
+
+    $bw.Flush(); $iw.Flush()
+    $bodyBytes = $body.ToArray()
+    $idxBytes  = $idx.ToArray()
+
+    $indexOffset = [long]$bodyBytes.Length
+    $indexHash = [System.Security.Cryptography.SHA1]::Create()
+    $idxDigest = $indexHash.ComputeHash($idxBytes)
+    $indexHash.Dispose()
+
+    $out = New-Object System.IO.MemoryStream
+    $ow  = New-Object System.IO.BinaryWriter($out)
+    $ow.Write($bodyBytes)
+    $ow.Write($idxBytes)
+    $ow.Write([uint32]$PakMagic)
+    $ow.Write([int]$Version)
+    $ow.Write([long]$indexOffset)
+    $ow.Write([long]$idxBytes.Length)
+    $ow.Write($idxDigest)
+    $ow.Flush()
+
+    $result = $out.ToArray()
+    $bw.Dispose(); $body.Dispose(); $iw.Dispose(); $idx.Dispose(); $ow.Dispose(); $out.Dispose()
+    return , $result
+}
+
+# ------------------------------------------------------------ discovery ----
+function Get-SteamLibraryRoots {
+    $steamDirs = New-Object System.Collections.Generic.List[string]
+
+    foreach ($key in @('HKCU:\Software\Valve\Steam',
+                       'HKLM:\SOFTWARE\WOW6432Node\Valve\Steam',
+                       'HKLM:\SOFTWARE\Valve\Steam')) {
+        try {
+            $v = (Get-ItemProperty -Path $key -Name SteamPath -ErrorAction Stop).SteamPath
+            if ($v) { $steamDirs.Add($v) }
+        }
+        catch { }
+    }
+    foreach ($envName in @('ProgramFiles(x86)', 'ProgramFiles')) {
+        $base = [Environment]::GetEnvironmentVariable($envName)
+        if ($base) { $steamDirs.Add((Join-Path $base 'Steam')) }
+    }
+    try {
+        foreach ($drive in [System.IO.DriveInfo]::GetDrives()) {
+            try {
+                if (-not $drive.IsReady) { continue }
+                $root = $drive.RootDirectory.FullName
+                foreach ($name in @('Steam', 'SteamLibrary', 'SteamLibrary2', 'SteamGames',
+                                    'Games\Steam', 'Program Files (x86)\Steam')) {
+                    $steamDirs.Add((Join-Path $root $name))
+                }
+            }
+            catch { }
+        }
+    }
+    catch { }
+
+    $roots = New-Object System.Collections.Generic.List[string]
+    $seen = @{}
+    foreach ($sd in $steamDirs) {
+        if (-not $sd) { continue }
+        if (-not (Test-Path -LiteralPath $sd -PathType Container)) { continue }
+        $key = $sd.ToLower()
+        if ($seen.ContainsKey($key)) { continue }
+        $seen[$key] = $true
+
+        $roots.Add((Join-Path $sd 'steamapps'))
+        foreach ($vdf in @((Join-Path $sd 'steamapps\libraryfolders.vdf'),
+                           (Join-Path $sd 'config\libraryfolders.vdf'))) {
+            if (Test-Path -LiteralPath $vdf -PathType Leaf) {
+                $txt = [System.IO.File]::ReadAllText($vdf)
+                foreach ($m in [regex]::Matches($txt, '"path"\s+"([^"]+)"')) {
+                    $lib = $m.Groups[1].Value.Replace('\\', '\')
+                    $roots.Add((Join-Path $lib 'steamapps'))
+                }
+            }
+        }
+    }
+    return $roots
+}
+
+function Get-CandidateGameDirs {
+    $list = New-Object System.Collections.Generic.List[string]
+    if ($env:OS -eq 'Windows_NT') {
+        foreach ($r in (Get-SteamLibraryRoots)) {
+            $list.Add((Join-Path $r 'common\Foxhole'))
+        }
+    }
+    else {
+        foreach ($base in @("$HOME/.steam/steam/steamapps",
+                            "$HOME/.local/share/Steam/steamapps")) {
+            $list.Add((Join-Path $base 'common/Foxhole'))
+        }
+    }
+    return $list
+}
+
+function Get-FullPath {
+    # convierte una ruta relativa (o con comillas) en absoluta; $null si no existe
+    param([string]$Path)
+    $p = $Path.Trim().Trim('"')
+    if (-not $p) { return $null }
+    if (-not (Test-Path -LiteralPath $p)) { return $null }
+    return (Resolve-Path -LiteralPath $p).ProviderPath
+}
+
+function Resolve-GameDir {
+    param([string]$Path)
+    if (-not $Path) { return $null }
+    $p = Get-FullPath -Path $Path
+    if (-not $p) { return $null }
+    if (Test-Path -LiteralPath $p -PathType Leaf) {
+        $p = Split-Path -Path $p -Parent
+    }
+    for ($i = 0; $i -lt 7; $i++) {
+        if (Test-Path -LiteralPath (Join-Path $p 'War\Content\Paks') -PathType Container) { return $p }
+        if (Test-Path -LiteralPath (Join-Path $p 'War/Content/Paks') -PathType Container) { return $p }
+        $parent = Split-Path -Path $p -Parent
+        if (-not $parent -or $parent -eq $p) { break }
+        $p = $parent
+    }
+    return $null
+}
+
+function Find-PaksDir {
+    # Devuelve la carpeta War\Content\Paks. Sirve tambien para desinstalar,
+    # porque no necesita que exista el pak base.
+    param([string]$ExplicitGame, [string]$ExplicitPak)
+    if ($ExplicitPak) {
+        $p = Get-FullPath -Path $ExplicitPak
+        if (-not $p -or -not (Test-Path -LiteralPath $p -PathType Leaf)) {
+            throw "No existe el pak que pasaste: $ExplicitPak"
+        }
+        return (Split-Path -Path $p -Parent)
+    }
+    $dirs = @()
+    if ($ExplicitGame) {
+        $g = Resolve-GameDir -Path $ExplicitGame
+        if ($g) { $dirs = @($g) }
+    }
+    else {
+        $dirs = Get-CandidateGameDirs
+    }
+    foreach ($g in $dirs) {
+        if (-not $g) { continue }
+        foreach ($pd in @((Join-Path $g 'War\Content\Paks'), (Join-Path $g 'War/Content/Paks'))) {
+            if (Test-Path -LiteralPath $pd -PathType Container) { return $pd }
+        }
+    }
+    return $null
+}
+
+function Get-PakCandidates {
+    # El pak base primero y despues los hermanos, del mas grande al mas chico:
+    # si manana la localizacion se muda a otro chunk, lo encuentra igual.
+    param([string]$PaksDir, [string]$ExplicitPak)
+
+    $list = New-Object System.Collections.Generic.List[string]
+    if ($ExplicitPak) {
+        $p = Get-FullPath -Path $ExplicitPak
+        if (-not $p) { throw "No existe el pak que pasaste: $ExplicitPak" }
+        $list.Add($p)
+    }
+    else {
+        $main = Join-Path $PaksDir 'War-WindowsNoEditor.pak'
+        if (Test-Path -LiteralPath $main -PathType Leaf) { $list.Add($main) }
+    }
+    $others = New-Object System.Collections.Generic.List[object]
+    foreach ($f in (Get-ChildItem -LiteralPath $PaksDir -Filter '*.pak' -ErrorAction SilentlyContinue)) {
+        if ($f.Name -like '*_P.pak') { continue }                 # paks de mods
+        if ($list.Contains($f.FullName)) { continue }
+        $others.Add([pscustomobject]@{ Path = $f.FullName; Size = $f.Length })
+    }
+    $sorted = $others | Sort-Object -Property Size -Descending
+    foreach ($o in $sorted) { $list.Add($o.Path) }
+    return $list
+}
+
+function Find-LocresInPak {
+    # Busca el .locres de una cultura dentro de un pak. Devuelve $null si no esta.
+    param([string]$PakPath, [string]$Culture = 'en')
+
+    $result = $null
+    $fs = Open-PakFile -Path $PakPath
+    try {
+        $footer = Read-PakFooter -Stream $fs -Length $fs.Length
+        $index  = Read-PakIndex -Stream $fs -Footer $footer
+
+        $entry = $null
+        foreach ($e in $index.Entries) {
+            if ($e.Name -notlike '*Foxhole-CodeStrings.locres') { continue }
+            $parts = $e.Name -split '/'
+            if ($parts.Count -ge 2 -and $parts[$parts.Count - 2] -eq $Culture) { $entry = $e; break }
+        }
+        if (-not $entry) {
+            foreach ($e in $index.Entries) {
+                if ($e.Name -like '*Foxhole-CodeStrings.locres') { $entry = $e; break }
+            }
+        }
+        if ($entry) {
+            $result = [pscustomobject]@{
+                Bytes  = Get-PakEntryBytes -Stream $fs -Footer $footer -Entry $entry
+                Name   = $entry.Name
+                Mount  = $index.Mount
+                Footer = $footer
+            }
+        }
+    }
+    finally {
+        $fs.Dispose()
+    }
+    return $result
+}
+
+# ----------------------------------------------------------------- main ----
+Write-Host ''
+Write-Host '  Foxhole Rank Commends ' -NoNewline
+Write-Host ("v$ModVersion") -ForegroundColor DarkGray
+Write-Host '  ---------------------------------------------' -ForegroundColor DarkGray
+
+$paksDir = Find-PaksDir -ExplicitGame $GameDir -ExplicitPak $PakPath
+if (-not $paksDir) {
+    Write-Host 'No encontre Foxhole automaticamente.' -ForegroundColor Yellow
+    Write-Host 'Busque en el registro de Windows, en todas las bibliotecas de Steam'
+    Write-Host 'y en todas las unidades del disco.'
+    $answer = Read-Host 'Pega la ruta de la carpeta Foxhole (vacio = salir)'
+    if ($answer) {
+        $paksDir = Find-PaksDir -ExplicitGame $answer -ExplicitPak ''
+        if (-not $paksDir) {
+            Write-Host "Esa ruta no sirve: adentro tiene que estar la carpeta 'War' con Content\Paks." -ForegroundColor Red
+        }
+    }
+    if (-not $paksDir) {
+        Write-Host ''
+        Write-Host 'Pasala a mano:' -ForegroundColor Yellow
+        Write-Host '  .\Install.ps1 -GameDir "D:\SteamLibrary\steamapps\common\Foxhole"'
+        Write-Host '  .\Install.ps1 -PakPath "D:\...\War\Content\Paks\War-WindowsNoEditor.pak"'
+        Write-Host ''
+        exit 2
+    }
+}
+
+$target = Join-Path $paksDir $ModFileName
+
+if ($Uninstall) {
+    if (Test-Path -LiteralPath $target) {
+        try {
+            Remove-Item -LiteralPath $target -Force
+            Write-Host "Listo: borre $target" -ForegroundColor Green
+        }
+        catch {
+            Write-Host "No pude borrar $target. Cerra Foxhole y volve a intentar." -ForegroundColor Red
+            exit 3
+        }
+    }
+    else {
+        Write-Host 'No habia nada instalado.' -ForegroundColor Yellow
+    }
+    exit 0
+}
+
+Write-Host "Paks:   $paksDir" -ForegroundColor DarkGray
+
+$found = $null
+foreach ($candidate in (Get-PakCandidates -PaksDir $paksDir -ExplicitPak $PakPath)) {
+    # salteo nuestro propio mod solo cuando lo encontre yo: si me lo pasaste
+    # explicito con -PakPath, se usa (sirve para reprocesar uno ya parcheado)
+    if (-not $PakPath -and $candidate -like '*RankCommends_P.pak') { continue }
+    try {
+        $hit = Find-LocresInPak -PakPath $candidate -Culture 'en'
+    }
+    catch {
+        Write-Host "  (salteo $candidate : $($_.Exception.Message))" -ForegroundColor DarkYellow
+        continue
+    }
+    if ($hit) { $found = $hit; $usedPak = $candidate; break }
+}
+if (-not $found) {
+    throw 'No encontre Foxhole-CodeStrings.locres en ningun pak de la carpeta Paks.'
+}
+Write-Host "Pak:    $usedPak" -ForegroundColor DarkGray
+Write-Host "Asset:  $($found.Name)" -ForegroundColor DarkGray
+
+$locres = Read-Locres -Data $found.Bytes
+$origCount = ($locres.Namespaces | ForEach-Object { $_.Entries.Count } | Measure-Object -Sum).Sum
+Write-Host "Locres: version $($locres.Version), $origCount strings" -ForegroundColor DarkGray
+
+# guardo copia de los valores originales para verificar despues que no toque nada mas
+$origValues = @{}
+foreach ($ns in $locres.Namespaces) {
+    foreach ($e in $ns.Entries) { $origValues[$ns.Name + '::' + $e.Key] = $e.Value }
+}
+
+$rankRe = '^RankName(Abr|Full)([CW])(\d{2})$'
+$changed = 0
+foreach ($ns in $locres.Namespaces) {
+    foreach ($e in $ns.Entries) {
+        $m = [regex]::Match($e.Key, $rankRe)
+        if (-not $m.Success) { continue }
+        $idx = [int]$m.Groups[3].Value
+        if ($idx -lt 1 -or $idx -gt $Thresholds.Count) { continue }
+
+        # nombre limpio: si ya viene con el formato [X | N+], sacamos el adorno
+        $name = $e.Value
+        $already = [regex]::Match($name, '^\[(.*) \| [0-9,]+\+\]$')
+        if ($already.Success) { $name = $already.Groups[1].Value }
+        if (-not $name) { continue }
+
+        $total = ([int]$Thresholds[$idx - 1]).ToString('N0', $Inv)
+        $e.Value = '[' + $name + ' | ' + $total + '+]'
+        $e.Utf16 = $false          # el texto nuevo es ASCII, no hace falta UTF-16
+        $changed++
+    }
+}
+
+if ($changed -eq 0) {
+    throw 'No coincidio ningun string RankName*: tu cliente puede haber cambiado los nombres de las claves. No instale nada.'
+}
+Write-Host "Rangos: $changed strings reescritos" -ForegroundColor DarkGray
+
+$newLocres = ConvertTo-Locres -Locres $locres
+# el pak del mod siempre va en v3: es el formato que usa el mod de referencia y
+# el que el juego acepta (probado en produccion); la version del pak base no importa
+$newPak = New-Pak -EntryName $found.Name -Payload $newLocres -Mount $found.Mount -Version 3
+
+# --- verificacion: releer lo generado y comparar entrada por entrada ---
+$checkMs = New-Object System.IO.MemoryStream
+$checkMs.Write($newPak, 0, $newPak.Length)
+$checkMs.Position = 0
+$checkFooter = Read-PakFooter -Stream $checkMs -Length $checkMs.Length
+$checkIndex  = Read-PakIndex -Stream $checkMs -Footer $checkFooter
+$checkBytes  = Get-PakEntryBytes -Stream $checkMs -Footer $checkFooter -Entry $checkIndex.Entries[0]
+$checkMs.Dispose()
+
+$checkLocres = Read-Locres -Data $checkBytes
+$rankOk = 0
+$badNonRank = 0
+$checkCount = 0
+$i = 0
+foreach ($ns in $checkLocres.Namespaces) {
+    if ($i -ge $locres.Namespaces.Count) { $badNonRank = -1; break }
+    $origNs = $locres.Namespaces[$i]
+    if ($ns.Name -ne $origNs.Name -or $ns.Entries.Count -ne $origNs.Entries.Count) { $badNonRank = -1; break }
+    for ($k = 0; $k -lt $ns.Entries.Count; $k++) {
+        $e = $ns.Entries[$k]
+        $checkCount++
+        if ([regex]::IsMatch($e.Key, $rankRe)) {
+            if ($e.Value -match '^\[.+\| [0-9,]+\+\]$') { $rankOk++ } else { $badNonRank++ }
+        }
+        else {
+            if ($e.Value -ne $origValues[$ns.Name + '::' + $e.Key]) { $badNonRank++ }
+        }
+    }
+    $i++
+}
+if ($badNonRank -ne 0 -or $rankOk -ne $changed -or $checkCount -ne $origCount) {
+    throw "La verificacion fallo: $rankOk rangos ok, $badNonRank strings alterados de mas, $checkCount strings (esperaba $changed y $origCount)."
+}
+Write-Host "Check:  $rankOk rangos, $checkCount strings, pak v$($checkFooter.Version), nada mas tocado" -ForegroundColor DarkGray
+
+if ($DryRun) {
+    Write-Host ''
+    Write-Host 'DryRun: no escribi nada.' -ForegroundColor Yellow
+    exit 0
+}
+
+$tmp = $target + '.tmp'
+try {
+    [System.IO.File]::WriteAllBytes($tmp, $newPak)
+    if (Test-Path -LiteralPath $target) { Remove-Item -LiteralPath $target -Force }
+    Move-Item -LiteralPath $tmp -Destination $target -Force
+}
+catch {
+    if (Test-Path -LiteralPath $tmp) { Remove-Item -LiteralPath $tmp -Force -ErrorAction SilentlyContinue }
+    Write-Host ''
+    Write-Host "No pude escribir en $paksDir" -ForegroundColor Red
+    Write-Host 'Cerra Foxhole y volve a intentar. Si sigue, corre el script como administrador.' -ForegroundColor Red
+    Write-Host "Detalle: $($_.Exception.Message)" -ForegroundColor DarkGray
+    exit 3
+}
+
+Write-Host ''
+Write-Host "INSTALADO: $target" -ForegroundColor Green
+Write-Host (("Tamano:    {0:N0} bytes" -f $newPak.Length)) -ForegroundColor DarkGray
+Write-Host ''
+Write-Host 'Abri Foxhole. Los rangos ahora se leen asi: [Lt | 1,800+]' -ForegroundColor Green
+Write-Host 'Para desinstalar: .\Install.ps1 -Uninstall   (o borra el .pak)' -ForegroundColor DarkGray
+Write-Host ''

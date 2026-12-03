@@ -1,0 +1,306 @@
+{
+  "game": "Foxhole",
+  "current_version_at_build": "1.67.10.2 (structure unchanged since 1.64)",
+  "thresholds_source": "https://foxhole.wiki.gg/wiki/Rank_%26_Level revision 2026-07-28 (edit summary: 'Updated commend amounts according to game files' = client datamine). Supersedes the pre-1.63 ladder values 3900/5900/8900/13400/19900/29900 and the earlier ~35400/~44200 player estimates.",
+  "names_source": "client .locres: War/Content/Localization/Foxhole-CodeStrings/en/Foxhole-CodeStrings.locres (RankNameAbr/Full + C/W + 01..21, 84 strings)",
+  "factions": {
+    "Colonial": [
+      {
+        "n": 1,
+        "abbr": "Rec",
+        "name": "Recruit",
+        "total_commends": 1,
+        "display": "[Rec | 1+]"
+      },
+      {
+        "n": 2,
+        "abbr": "Hop",
+        "name": "Hoplite",
+        "total_commends": 4,
+        "display": "[Hop | 4+]"
+      },
+      {
+        "n": 3,
+        "abbr": "Leg",
+        "name": "Legionary",
+        "total_commends": 8,
+        "display": "[Leg | 8+]"
+      },
+      {
+        "n": 4,
+        "abbr": "WOf",
+        "name": "Watch Officer",
+        "total_commends": 20,
+        "display": "[WOf | 20+]"
+      },
+      {
+        "n": 5,
+        "abbr": "Sig",
+        "name": "Signifer",
+        "total_commends": 50,
+        "display": "[Sig | 50+]"
+      },
+      {
+        "n": 6,
+        "abbr": "Cen-Dep",
+        "name": "Centurion-Deputy",
+        "total_commends": 100,
+        "display": "[Cen-Dep | 100+]"
+      },
+      {
+        "n": 7,
+        "abbr": "Vex",
+        "name": "Vexillarius",
+        "total_commends": 150,
+        "display": "[Vex | 150+]"
+      },
+      {
+        "n": 8,
+        "abbr": "LSgt",
+        "name": "Legion-Sergeant",
+        "total_commends": 200,
+        "display": "[LSgt | 200+]"
+      },
+      {
+        "n": 9,
+        "abbr": "LMaj",
+        "name": "Legion-Major",
+        "total_commends": 500,
+        "display": "[LMaj | 500+]"
+      },
+      {
+        "n": 10,
+        "abbr": "Cen",
+        "name": "Centurion",
+        "total_commends": 800,
+        "display": "[Cen | 800+]"
+      },
+      {
+        "n": 11,
+        "abbr": "Pre-Dep",
+        "name": "Prefect-Deputy",
+        "total_commends": 1200,
+        "display": "[Pre-Dep | 1,200+]"
+      },
+      {
+        "n": 12,
+        "abbr": "Cen Prm",
+        "name": "Centurion Prime",
+        "total_commends": 1800,
+        "display": "[Cen Prm | 1,800+]"
+      },
+      {
+        "n": 13,
+        "abbr": "Pre",
+        "name": "Prefect",
+        "total_commends": 2700,
+        "display": "[Pre | 2,700+]"
+      },
+      {
+        "n": 14,
+        "abbr": "Pre Prm",
+        "name": "Prefectus Prime",
+        "total_commends": 4000,
+        "display": "[Pre Prm | 4,000+]"
+      },
+      {
+        "n": 15,
+        "abbr": "Strt",
+        "name": "Strategos",
+        "total_commends": 6000,
+        "display": "[Strt | 6,000+]"
+      },
+      {
+        "n": 16,
+        "abbr": "Opt",
+        "name": "Optio",
+        "total_commends": 9000,
+        "display": "[Opt | 9,000+]"
+      },
+      {
+        "n": 17,
+        "abbr": "Prae",
+        "name": "Praetor",
+        "total_commends": 13500,
+        "display": "[Prae | 13,500+]"
+      },
+      {
+        "n": 18,
+        "abbr": "Lgt",
+        "name": "Legatus",
+        "total_commends": 20000,
+        "display": "[Lgt | 20,000+]"
+      },
+      {
+        "n": 19,
+        "abbr": "Lgt Prm",
+        "name": "Legatus Prime",
+        "total_commends": 30000,
+        "display": "[Lgt Prm | 30,000+]"
+      },
+      {
+        "n": 20,
+        "abbr": "PLM",
+        "name": "Polemarch",
+        "total_commends": 40000,
+        "display": "[PLM | 40,000+]"
+      },
+      {
+        "n": 21,
+        "abbr": "SWORD",
+        "name": "Sword of Maro",
+        "total_commends": 50000,
+        "display": "[SWORD | 50,000+]"
+      }
+    ],
+    "Warden": [
+      {
+        "n": 1,
+        "abbr": "Rec",
+        "name": "Recruit",
+        "total_commends": 1,
+        "display": "[Rec | 1+]"
+      },
+      {
+        "n": 2,
+        "abbr": "Pte",
+        "name": "Private",
+        "total_commends": 4,
+        "display": "[Pte | 4+]"
+      },
+      {
+        "n": 3,
+        "abbr": "Tpr",
+        "name": "Trooper",
+        "total_commends": 8,
+        "display": "[Tpr | 8+]"
+      },
+      {
+        "n": 4,
+        "abbr": "LCpl",
+        "name": "Lance Corporal",
+        "total_commends": 20,
+        "display": "[LCpl | 20+]"
+      },
+      {
+        "n": 5,
+        "abbr": "Cpl",
+        "name": "Corporal",
+        "total_commends": 50,
+        "display": "[Cpl | 50+]"
+      },
+      {
+        "n": 6,
+        "abbr": "Sgt",
+        "name": "Sergeant",
+        "total_commends": 100,
+        "display": "[Sgt | 100+]"
+      },
+      {
+        "n": 7,
+        "abbr": "QM",
+        "name": "Quartermaster",
+        "total_commends": 150,
+        "display": "[QM | 150+]"
+      },
+      {
+        "n": 8,
+        "abbr": "CSgt",
+        "name": "Company Sergeant",
+        "total_commends": 200,
+        "display": "[CSgt | 200+]"
+      },
+      {
+        "n": 9,
+        "abbr": "Bn QM",
+        "name": "Battalion Quartermaster",
+        "total_commends": 500,
+        "display": "[Bn QM | 500+]"
+      },
+      {
+        "n": 10,
+        "abbr": "Bn Maj",
+        "name": "Battalion Major",
+        "total_commends": 800,
+        "display": "[Bn Maj | 800+]"
+      },
+      {
+        "n": 11,
+        "abbr": "2Lt",
+        "name": "Second Lieutenant",
+        "total_commends": 1200,
+        "display": "[2Lt | 1,200+]"
+      },
+      {
+        "n": 12,
+        "abbr": "Lt",
+        "name": "Lieutenant",
+        "total_commends": 1800,
+        "display": "[Lt | 1,800+]"
+      },
+      {
+        "n": 13,
+        "abbr": "Capt",
+        "name": "Captain",
+        "total_commends": 2700,
+        "display": "[Capt | 2,700+]"
+      },
+      {
+        "n": 14,
+        "abbr": "Cmdt",
+        "name": "Commandant",
+        "total_commends": 4000,
+        "display": "[Cmdt | 4,000+]"
+      },
+      {
+        "n": 15,
+        "abbr": "Lt Col",
+        "name": "Lieutenant-Colonel",
+        "total_commends": 6000,
+        "display": "[Lt Col | 6,000+]"
+      },
+      {
+        "n": 16,
+        "abbr": "Col",
+        "name": "Colonel",
+        "total_commends": 9000,
+        "display": "[Col | 9,000+]"
+      },
+      {
+        "n": 17,
+        "abbr": "Brig Gen",
+        "name": "Brigadier General",
+        "total_commends": 13500,
+        "display": "[Brig Gen | 13,500+]"
+      },
+      {
+        "n": 18,
+        "abbr": "Maj Gen",
+        "name": "Major-General",
+        "total_commends": 20000,
+        "display": "[Maj Gen | 20,000+]"
+      },
+      {
+        "n": 19,
+        "abbr": "Lt Gen",
+        "name": "Lieutenant-General",
+        "total_commends": 30000,
+        "display": "[Lt Gen | 30,000+]"
+      },
+      {
+        "n": 20,
+        "abbr": "Gen",
+        "name": "General",
+        "total_commends": 40000,
+        "display": "[Gen | 40,000+]"
+      },
+      {
+        "n": 21,
+        "abbr": "HAND",
+        "name": "The Archon's Hand",
+        "total_commends": 50000,
+        "display": "[HAND | 50,000+]"
+      }
+    ]
+  }
+}
