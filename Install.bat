@@ -4,8 +4,9 @@ cd /d "%~dp0"
 
 rem "python -c" y no "where python": en Windows 10/11 el alias de la Microsoft
 rem Store esta en el PATH aunque Python no este instalado, y "where" lo da por
-rem bueno (despues abre la Store en vez de correr el script).
-python -c "import sys" >nul 2>nul
+rem bueno (despues abre la Store en vez de correr el script). El chequeo tambien
+rem descarta Python 2, que falla mas adelante con un mensaje enganoso.
+python -c "import sys; sys.exit(0 if sys.version_info >= (3, 8) else 1)" >nul 2>nul
 if errorlevel 1 goto nopython
 
 python "foxhole_rank_commends.py" %*
@@ -15,7 +16,7 @@ pause
 exit /b %RC%
 
 :nopython
-echo Python 3 no esta instalado (o no esta en el PATH).
+echo Python 3.8 o mas no esta instalado (o no esta en el PATH).
 echo.
 echo No hace falta: cerra esta ventana y usa Instalar-Mod.bat,
 echo que corre con el PowerShell que ya trae Windows.

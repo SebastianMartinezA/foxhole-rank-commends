@@ -38,7 +38,7 @@ trap {
     Write-Host ('ERROR: ' + $_.Exception.Message) -ForegroundColor Red
     exit 2
 }
-$ModVersion  = '1.2.4'
+$ModVersion  = '1.2.5'
 $ModFileName = 'War-WindowsNoEditor_RankCommends_P.pak'
 $Thresholds  = @(1, 4, 8, 20, 50, 100, 150, 200, 500, 800, 1200, 1800, 2700, 4000,
                  6000, 9000, 13500, 20000, 30000, 40000, 50000)
@@ -524,9 +524,16 @@ function Get-SteamLibraryRoots {
                     $txt = [System.IO.File]::ReadAllText($vdf)
                 }
                 catch { continue }
-                foreach ($m in [regex]::Matches($txt, '"path"\s+"([^"]+)"')) {
-                    $lib = $m.Groups[1].Value.Replace('\\', '\')
-                    $roots.Add([System.IO.Path]::Combine($lib, 'steamapps'))
+                foreach ($m in [regex]::Matches($txt, '"path"\s+"([^"\r\n]+)"')) {
+                    # Path::Combine tira ArgumentException si la ruta trae \0 o caracteres
+                    # de control, y el regex los arrastra cuando el VDF esta mal formado
+                    # (una comilla sin cerrar, un sector en ceros). Se saltea esa entrada:
+                    # una biblioteca ilegible no puede cortar la autodeteccion entera.
+                    try {
+                        $lib = ($m.Groups[1].Value -replace '[\x00-\x1F]', '').Replace('\\', '\').Trim()
+                        if ($lib) { $roots.Add([System.IO.Path]::Combine($lib, 'steamapps')) }
+                    }
+                    catch { continue }
                 }
             }
         }
@@ -601,13 +608,18 @@ function Find-PaksDir {
     $fallback = $null
     foreach ($g in $dirs) {
         if (-not $g) { continue }
-        $pd = [System.IO.Path]::Combine($g, 'War', 'Content', 'Paks')
-        if (Test-Path -LiteralPath $pd -PathType Container) {
-            if (-not $fallback) { $fallback = $pd }
-            if (Test-Path -LiteralPath ([System.IO.Path]::Combine($pd, 'War-WindowsNoEditor.pak')) -PathType Leaf) {
-                return $pd
+        # una ruta rara (unidad desconectada, caracteres invalidos) no puede cortar la
+        # busqueda: se descarta ese candidato y se sigue con el siguiente
+        try {
+            $pd = [System.IO.Path]::Combine($g, 'War', 'Content', 'Paks')
+            if (Test-Path -LiteralPath $pd -PathType Container) {
+                if (-not $fallback) { $fallback = $pd }
+                if (Test-Path -LiteralPath ([System.IO.Path]::Combine($pd, 'War-WindowsNoEditor.pak')) -PathType Leaf) {
+                    return $pd
+                }
             }
         }
+        catch { continue }
     }
     return $fallback
 }
@@ -725,20 +737,28 @@ if ($Uninstall) {
 Write-Host "Paks:   $paksDir" -ForegroundColor DarkGray
 
 $found = $null
+$tried = 0
+$failed = 0
 foreach ($candidate in (Get-PakCandidates -PaksDir $paksDir -ExplicitPak $PakPath)) {
     # salteo nuestro propio mod solo cuando lo encontre yo: si me lo pasaste
     # explicito con -PakPath, se usa (sirve para reprocesar uno ya parcheado)
     if (-not $PakPath -and $candidate -like '*RankCommends_P.pak') { continue }
+    $tried++
     try {
         $hit = Find-LocresInPak -PakPath $candidate -Culture 'en'
     }
     catch {
+        $failed++
         Write-Host "  (salteo $candidate : $($_.Exception.Message))" -ForegroundColor DarkYellow
         continue
     }
     if ($hit) { $found = $hit; $usedPak = $candidate; break }
 }
 if (-not $found) {
+    if ($tried -gt 0 -and $failed -eq $tried) {
+        # no es "no esta": es "no pude leer ninguno", y la causa quedo impresa arriba
+        throw 'No pude leer ningun pak de la carpeta Paks (la causa esta en la linea de arriba).'
+    }
     throw 'No encontre Foxhole-CodeStrings.locres en ningun pak de la carpeta Paks.'
 }
 Write-Host "Pak:    $usedPak" -ForegroundColor DarkGray
@@ -758,6 +778,7 @@ foreach ($ns in $locres.Namespaces) {
 $rankRe = '^RankName(Abr|Full)([CW])(\d{2})$'
 $changed = 0
 $touched = New-Object 'System.Collections.Generic.HashSet[string]' ([System.StringComparer]::Ordinal)
+$expected = New-Object 'System.Collections.Generic.Dictionary[string,string]' ([System.StringComparer]::Ordinal)
 foreach ($ns in $locres.Namespaces) {
     foreach ($e in $ns.Entries) {
         $m = [regex]::Match($e.Key, $rankRe)
@@ -778,6 +799,7 @@ foreach ($ns in $locres.Namespaces) {
         $e.Utf16 = $e.Utf16 -or ($newValue -match '[^\x00-\x7F]')
         $e.Value = $newValue
         [void]$touched.Add($ns.Name + '::' + $e.Key)
+        $expected[$ns.Name + '::' + $e.Key] = $newValue
         $changed++
     }
 }
@@ -809,14 +831,14 @@ $i = 0
 foreach ($ns in $checkLocres.Namespaces) {
     if ($i -ge $locres.Namespaces.Count) { $badNonRank = -1; break }
     $origNs = $locres.Namespaces[$i]
-    if ($ns.Name -ne $origNs.Name -or $ns.Entries.Count -ne $origNs.Entries.Count) { $badNonRank = -1; break }
+    if ($ns.Name -cne $origNs.Name -or $ns.Entries.Count -ne $origNs.Entries.Count) { $badNonRank = -1; break }
     for ($k = 0; $k -lt $ns.Entries.Count; $k++) {
         $e = $ns.Entries[$k]
         $checkCount++
         $id = $ns.Name + '::' + $e.Key
         if ($touched.Contains($id)) {
-            # solo las claves que efectivamente reescribimos tienen que estar decoradas
-            if ($e.Value -match '^\[.+\| [0-9,]+\+\]$') { $rankOk++ } else { $badNonRank++ }
+            # no alcanza con que "parezca" un rango: tiene que ser el valor exacto calculado
+            if ($e.Value -cne $expected[$id]) { $badNonRank++ } else { $rankOk++ }
         }
         else {
             if ($e.Value -cne $origValues[$id]) { $badNonRank++ }
@@ -838,8 +860,16 @@ if ($DryRun) {
 $tmp = $target + '.tmp'
 try {
     [System.IO.File]::WriteAllBytes($tmp, $newPak)
-    if (Test-Path -LiteralPath $target) { Remove-Item -LiteralPath $target -Force }
-    Move-Item -LiteralPath $tmp -Destination $target -Force
+    if (Test-Path -LiteralPath $target) {
+        # File::Replace cambia el destino en un solo paso, sin la ventana en que el borrado
+        # y el move dejan la carpeta sin mod. Si el volumen no lo soporta, Move -Force
+        # reemplaza igual, sin borrar primero.
+        try { [System.IO.File]::Replace($tmp, $target, $null) }
+        catch { Move-Item -LiteralPath $tmp -Destination $target -Force }
+    }
+    else {
+        Move-Item -LiteralPath $tmp -Destination $target
+    }
 }
 catch {
     if (Test-Path -LiteralPath $tmp) { Remove-Item -LiteralPath $tmp -Force -ErrorAction SilentlyContinue }

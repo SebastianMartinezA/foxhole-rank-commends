@@ -1,5 +1,28 @@
 # Changelog
 
+## 1.2.5
+
+Segunda pasada de la revisión previa a publicar. El `.pak` generado sigue siendo idéntico byte
+a byte al de 1.2.4 para el mismo pak de entrada.
+
+- `Install.ps1`: una entrada ilegible de `libraryfolders.vdf` ya no corta la autodetección. El
+  regex podía capturar `\0` o caracteres de control de un VDF mal formado, y `Path::Combine`
+  los rechaza en .NET Framework: el instalador moría con «Illegal characters in path» en vez
+  de pedir la ruta. Ahora se sanearon y cada entrada va en su propio `try`.
+- `Install.ps1`: la escritura del `.pak` usa `File::Replace` (o `Move -Force`) en vez de borrar
+  y después mover: no queda una ventana sin mod si el segundo paso falla.
+- `Install.ps1`: la verificación compara contra el valor exacto que se calculó para cada clave
+  reescrita, no contra un patrón de «parece un rango».
+- `Install.bat`: exige Python 3.8+ (antes aceptaba Python 2, que después fallaba con un
+  mensaje que parecía un pak corrupto) y el script lo verifica también al arrancar.
+- `Install.ps1`: la regex de `libraryfolders.vdf` ya no cruza saltos de línea, y la validación
+  de candidatos (unidad desconectada, caracteres inválidos) va en su propio `try`.
+- `Uninstall.bat`: evalúa el código de salida de PowerShell contra 0 en vez de `errorlevel 1`.
+- `Install.ps1`: al no poder leer ningún pak, dice eso en vez de «no encontré el locres»; solo
+  cuando todos los candidatos fallaron.
+- `README.md`: «Dónde se ve» ya no afirma que se verificó dentro del juego; describe lo que
+  dicen las claves del locres y remite a la sección de verificación.
+
 ## 1.2.4
 
 Arreglos de la revisión previa a publicar (Opus + Neon). No cambia lo que hace el mod: el

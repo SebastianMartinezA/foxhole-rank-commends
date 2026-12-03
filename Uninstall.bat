@@ -4,7 +4,7 @@ cd /d "%~dp0"
 
 rem Desinstalar no necesita Python: Install.ps1 -Uninstall borra el pak del mod.
 powershell -NoProfile -ExecutionPolicy Bypass -File "%~dp0Install.ps1" -Uninstall
-if errorlevel 1 goto fallo
+if not "%errorlevel%"=="0" goto fallo
 
 echo.
 pause

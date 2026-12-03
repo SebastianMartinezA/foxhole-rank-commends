@@ -39,11 +39,13 @@ Cada fila se transforma en `[abreviatura | total+]`, por ejemplo Warden 12 queda
 
 ## Dónde se ve
 
-El nametag sobre el soldado muestra la **abreviatura** del rango como texto al lado del
-nombre (por eso existen los strings `RankNameAbr*`), y lo mismo aparece en el menú de
-jugadores (F1). Ahí es donde entra este mod. También cambia el nombre completo en
-tooltips, alertas de ascenso y en la alerta global de rango distinguido, para que el
-número esté siempre que el juego escriba el rango.
+El mod no agrega interfaz: reescribe los strings de rango del cliente, así que el número
+aparece donde el juego ya escribe ese rango. Por los nombres de clave del locres, eso son la
+abreviatura del nametag sobre el soldado (`RankNameAbr*`) y el menú de jugadores (F1), y el
+nombre completo en tooltips, alertas de ascenso y la alerta global de rango distinguido.
+
+Eso es lo que dicen las claves del propio cliente, no una prueba dentro del juego (ver
+"Verificación"). Si una pantalla quedó sin el número, es que toma el rango de otro lado.
 
 ## Instalación
 

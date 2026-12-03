@@ -37,7 +37,16 @@ import struct
 import sys
 import zlib
 
-MOD_VERSION = "1.2.4"
+MOD_VERSION = "1.2.5"
+
+# Antes que nada: si lo corre un Python viejo, el error real saldria mucho despues y con
+# una traza que no dice nada (o peor, leyendo el pak como si estuviera corrupto).
+if sys.version_info < (3, 8):
+    sys.stderr.write(
+        "ERROR: este script necesita Python 3.8 o mas (estas usando %d.%d).\n"
+        "       En Windows no hace falta Python: usa Instalar-Mod.bat.\n"
+        % (sys.version_info[0], sys.version_info[1]))
+    sys.exit(2)
 
 # ----------------------------------------------------------------------------
 # Rank data (verified against the official Foxhole wiki, Rank & Level, 1.64-1.67
@@ -816,8 +825,12 @@ def main(argv=None):
                   % (match["name"], len(locres_bytes), footer["version"]))
             break
         if locres_bytes is None:
-            print("ERROR: Foxhole-CodeStrings.locres not found in any pak under\n"
-                  "       %s" % paks_dir)
+            if skipped and len(skipped) >= len(candidates):
+                # no es "no esta": es "no pude leer ninguno", y la causa va abajo
+                print("ERROR: no pude leer ningun pak de\n       %s" % paks_dir)
+            else:
+                print("ERROR: Foxhole-CodeStrings.locres not found in any pak under\n"
+                      "       %s" % paks_dir)
             for cand, why in skipped:
                 print("  - %s: %s" % (os.path.basename(cand), why))
             return 2
