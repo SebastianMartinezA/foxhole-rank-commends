@@ -38,7 +38,7 @@ trap {
     Write-Host ('ERROR: ' + $_.Exception.Message) -ForegroundColor Red
     exit 2
 }
-$ModVersion  = '1.2.5'
+$ModVersion  = '1.2.6'
 $ModFileName = 'War-WindowsNoEditor_RankCommends_P.pak'
 $Thresholds  = @(1, 4, 8, 20, 50, 100, 150, 200, 500, 800, 1200, 1800, 2700, 4000,
                  6000, 9000, 13500, 20000, 30000, 40000, 50000)
@@ -757,7 +757,7 @@ foreach ($candidate in (Get-PakCandidates -PaksDir $paksDir -ExplicitPak $PakPat
 if (-not $found) {
     if ($tried -gt 0 -and $failed -eq $tried) {
         # no es "no esta": es "no pude leer ninguno", y la causa quedo impresa arriba
-        throw 'No pude leer ningun pak de la carpeta Paks (la causa esta en la linea de arriba).'
+        throw 'No pude leer ningun pak de la carpeta Paks (las causas estan en las lineas de arriba).'
     }
     throw 'No encontre Foxhole-CodeStrings.locres en ningun pak de la carpeta Paks.'
 }
@@ -862,9 +862,11 @@ try {
     [System.IO.File]::WriteAllBytes($tmp, $newPak)
     if (Test-Path -LiteralPath $target) {
         # File::Replace cambia el destino en un solo paso, sin la ventana en que el borrado
-        # y el move dejan la carpeta sin mod. Si el volumen no lo soporta, Move -Force
-        # reemplaza igual, sin borrar primero.
-        try { [System.IO.File]::Replace($tmp, $target, $null) }
+        # y el move dejan la carpeta sin mod. El tercer parametro tiene que ser
+        # [NullString]::Value: con $null PowerShell lo convierte a "" y .NET tira
+        # ArgumentException ("The value cannot be an empty string"). Si el volumen no
+        # soporta Replace, el respaldo es Move -Force.
+        try { [System.IO.File]::Replace($tmp, $target, [NullString]::Value) }
         catch { Move-Item -LiteralPath $tmp -Destination $target -Force }
     }
     else {

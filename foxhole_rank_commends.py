@@ -37,7 +37,7 @@ import struct
 import sys
 import zlib
 
-MOD_VERSION = "1.2.5"
+MOD_VERSION = "1.2.6"
 
 # Antes que nada: si lo corre un Python viejo, el error real saldria mucho despues y con
 # una traza que no dice nada (o peor, leyendo el pak como si estuviera corrupto).
@@ -535,7 +535,7 @@ def _steam_roots_windows():
             if os.path.isfile(vdf):
                 try:
                     txt = open(vdf, "r", encoding="utf-8", errors="replace").read()
-                    for m in re.finditer(r'"path"\s+"([^"]+)"', txt):
+                    for m in re.finditer(r'"path"\s+"([^"\r\n]+)"', txt):
                         lib = m.group(1).replace("\\\\", "\\")
                         roots.append(os.path.join(lib, "steamapps"))
                 except OSError:

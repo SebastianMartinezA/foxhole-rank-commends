@@ -1,5 +1,22 @@
 # Changelog
 
+## 1.2.6
+
+Tercera pasada: cierra lo que dejó anotado la auditoría de 1.2.5. El `.pak` generado sigue
+siendo idéntico byte a byte para el mismo pak de entrada.
+
+- `Install.ps1`: `File::Replace` recibe `[NullString]::Value` como tercer argumento. Con `$null`
+  PowerShell lo convierte a cadena vacía, .NET tira `ArgumentException` y el reemplazo caía
+  siempre al respaldo `Move -Force` (que en PowerShell 5.1 sí borra el destino antes de mover).
+  O sea: la ventana sin mod que 1.2.5 decía haber cerrado seguía abierta. Reproducido y
+  corregido.
+- `Install.bat`: evalúa el código de salida contra 0, igual que `Uninstall.bat`.
+- `foxhole_rank_commends.py`: la regex de `libraryfolders.vdf` tampoco cruza saltos de línea,
+  como la de PowerShell.
+- Correcciones de redacción: el mensaje «no pude leer ningún pak» también es del script Python,
+  el README remite a «Verificación hecha», y el changelog de 1.2.5 ya no da por observado un
+  error que no se reprodujo.
+
 ## 1.2.5
 
 Segunda pasada de la revisión previa a publicar. El `.pak` generado sigue siendo idéntico byte
@@ -7,7 +24,7 @@ a byte al de 1.2.4 para el mismo pak de entrada.
 
 - `Install.ps1`: una entrada ilegible de `libraryfolders.vdf` ya no corta la autodetección. El
   regex podía capturar `\0` o caracteres de control de un VDF mal formado, y `Path::Combine`
-  los rechaza en .NET Framework: el instalador moría con «Illegal characters in path» en vez
+  los rechaza en .NET Framework: el instalador abortaba con «Illegal characters in path» en vez
   de pedir la ruta. Ahora se sanearon y cada entrada va en su propio `try`.
 - `Install.ps1`: la escritura del `.pak` usa `File::Replace` (o `Move -Force`) en vez de borrar
   y después mover: no queda una ventana sin mod si el segundo paso falla.

@@ -45,7 +45,7 @@ abreviatura del nametag sobre el soldado (`RankNameAbr*`) y el menú de jugadore
 nombre completo en tooltips, alertas de ascenso y la alerta global de rango distinguido.
 
 Eso es lo que dicen las claves del propio cliente, no una prueba dentro del juego (ver
-"Verificación"). Si una pantalla quedó sin el número, es que toma el rango de otro lado.
+"Verificación hecha"). Si una pantalla quedó sin el número, es que toma el rango de otro lado.
 
 ## Instalación
 
