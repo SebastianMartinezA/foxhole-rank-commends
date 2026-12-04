@@ -1,5 +1,19 @@
 # Changelog
 
+## 1.2.8
+
+Cierra el hallazgo de la revisión de 1.2.7. El `.pak` generado sigue siendo idéntico byte a byte
+para el mismo pak de entrada.
+
+- `--no-install` y `--out` ya no pueden dejar un `.pak` suelto dentro de `War\Content\Paks`. Si
+  cae ahí, Unreal lo carga como un mod instalado, `--uninstall` no lo borra y un parche del
+  juego lo deja tapando los textos con la versión vieja. El script se niega y explica; con
+  `--allow-in-paks` escribe igual.
+- `README.md`: aclarado en «Opciones», y «un parche deja los textos de la versión anterior» (no
+  sólo los rangos).
+- La búsqueda del script prueba primero su propio directorio y después el directorio actual, en
+  los dos instaladores.
+
 ## 1.2.7
 
 Pensado para el caso de uso real de quien lo instala. El `.pak` generado sigue siendo idéntico

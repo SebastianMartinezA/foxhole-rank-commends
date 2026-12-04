@@ -37,7 +37,7 @@ import struct
 import sys
 import zlib
 
-MOD_VERSION = "1.2.7"
+MOD_VERSION = "1.2.8"
 
 # Antes que nada: si lo corre un Python viejo, el error real saldria mucho despues y con
 # una traza que no dice nada (o peor, leyendo el pak como si estuviera corrupto).
@@ -582,6 +582,21 @@ def normalize_game_dir(path):
     return None
 
 
+def looks_like_game_paks(path):
+    """True si `path` esta dentro de una carpeta .../War/Content/Paks."""
+    d = os.path.abspath(path)
+    for _ in range(8):
+        if (os.path.basename(d).lower() == "paks"
+                and os.path.basename(os.path.dirname(d)).lower() == "content"
+                and os.path.basename(os.path.dirname(os.path.dirname(d))).lower() == "war"):
+            return True
+        parent = os.path.dirname(d)
+        if parent == d:
+            break
+        d = parent
+    return False
+
+
 def find_game_pak(explicit_game=None, explicit_pak=None):
     if explicit_pak:
         ap = os.path.abspath(os.path.expanduser(explicit_pak.strip().strip(chr(34))))
@@ -593,9 +608,10 @@ def find_game_pak(explicit_game=None, explicit_pak=None):
         dirs = [normalize_game_dir(explicit_game) or explicit_game]
     else:
         # si el zip se descomprimio adentro de War\Content\Paks (o de la carpeta del
-        # juego), esa ubicacion manda: es donde el usuario lo puso
+        # juego), esa ubicacion manda: es donde el usuario lo puso. El directorio del
+        # script primero, para que coincida con lo que hace Install.ps1
         dirs = []
-        for base in (os.getcwd(), os.path.dirname(os.path.abspath(__file__))):
+        for base in (os.path.dirname(os.path.abspath(__file__)), os.getcwd()):
             g = normalize_game_dir(base)
             if g and g not in dirs:
                 dirs.append(g)
@@ -749,6 +765,9 @@ def main(argv=None):
                     help="write the .pak next to this script instead of into the game")
     ap.add_argument("--extract", help="dump the vanilla .locres to this path and exit")
     ap.add_argument("--list", action="store_true", help="print the rank table and exit")
+    ap.add_argument("--allow-in-paks", action="store_true",
+                    help="permitir escribir un .pak suelto dentro de War/Content/Paks "
+                         "(el juego lo carga y --uninstall no lo borra)")
     ap.add_argument("--uninstall", action="store_true", help="delete the mod pak")
     args = ap.parse_args(argv)
 
@@ -926,6 +945,20 @@ def main(argv=None):
         out_path = os.path.join(os.path.dirname(os.path.abspath(__file__)), MOD_PAK_NAME)
     else:
         out_path = os.path.join(install_paks_dir, MOD_PAK_NAME)
+
+    # Si esto no va al juego pero igual cae dentro de .../War/Content/Paks, Unreal lo carga
+    # como un mod instalado, --uninstall no lo borra y despues de un parche tapa los textos
+    # con la version vieja. Es el error facil si el zip se descomprimio ahi adentro.
+    if (args.out or args.no_install or not install_paks_dir):
+        if (looks_like_game_paks(os.path.dirname(os.path.abspath(out_path)))
+                and not args.allow_in_paks):
+            print("ERROR: ese .pak quedaria dentro de la carpeta Paks del juego, asi que\n"
+                  "       Unreal lo carga igual que si estuviera instalado: --uninstall no\n"
+                  "       lo borra y, despues de un parche, tapa los textos con la version\n"
+                  "       vieja.\n"
+                  "       Escribilo fuera de la carpeta del juego. Si es a proposito, sumá\n"
+                  "       --allow-in-paks.")
+            return 2
 
     out_dir = os.path.dirname(os.path.abspath(out_path)) or "."
     os.makedirs(out_dir, exist_ok=True)

@@ -22,10 +22,10 @@ Eso es todo. No hay que instalar Python ni nada más: usa el Windows PowerShell 
 en Windows 10 y 11. El script te dice qué pak leyó y qué pak escribió.
 
 Sirve descomprimirlo en cualquier lado, incluso adentro de `War\Content\Paks`: si está ahí,
-toma esa carpeta como la del juego y no necesita buscar nada.
+esa carpeta se prueba primero y el instalador no depende de la autodetección de Steam.
 
 **Después de cada actualización de Foxhole, volvé a correr `Instalar-Mod.bat`.** El mod lleva
-una copia del `.locres` de tu cliente, así que un parche del juego deja los rangos de la
+una copia del `.locres` de tu cliente, así que un parche del juego deja los textos de la
 versión anterior hasta que lo regeneres. Son dos clics.
 
 ## Desinstalar
@@ -128,6 +128,11 @@ python foxhole_rank_commends.py --style abr               # solo abreviaturas (n
 python foxhole_rank_commends.py --extract vanilla.locres  # sacar el locres original
 python foxhole_rank_commends.py --no-install --out mipak.pak
 ```
+
+Con `--no-install` y `--out` se genera un `.pak` suelto. Correlo con el zip fuera de la carpeta
+del juego: si el `.pak` queda dentro de `War\Content\Paks`, Unreal lo carga igual que un mod
+instalado, `--uninstall` no lo ve, y después de un parche del juego tapa los textos con la
+versión vieja. El script se niega a escribirlo ahí salvo que le pases `--allow-in-paks`.
 
 ## Cómo funciona (técnico)
 
