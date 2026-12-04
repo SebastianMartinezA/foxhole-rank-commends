@@ -37,7 +37,7 @@ import struct
 import sys
 import zlib
 
-MOD_VERSION = "1.2.8"
+MOD_VERSION = "1.2.9"
 
 # Antes que nada: si lo corre un Python viejo, el error real saldria mucho despues y con
 # una traza que no dice nada (o peor, leyendo el pak como si estuviera corrupto).
@@ -952,12 +952,20 @@ def main(argv=None):
     if (args.out or args.no_install or not install_paks_dir):
         if (looks_like_game_paks(os.path.dirname(os.path.abspath(out_path)))
                 and not args.allow_in_paks):
-            print("ERROR: ese .pak quedaria dentro de la carpeta Paks del juego, asi que\n"
-                  "       Unreal lo carga igual que si estuviera instalado: --uninstall no\n"
-                  "       lo borra y, despues de un parche, tapa los textos con la version\n"
-                  "       vieja.\n"
-                  "       Escribilo fuera de la carpeta del juego. Si es a proposito, sumá\n"
-                  "       --allow-in-paks.")
+            if os.path.basename(out_path).lower() == MOD_PAK_NAME.lower():
+                print("ERROR: ese es el nombre del pak instalado y la ruta cae dentro de\n"
+                      "       War\\Content\\Paks. --uninstall si lo borra, pero escribirlo por\n"
+                      "       afuera se saltea las comprobaciones del instalador (que el pak\n"
+                      "       base sea el correcto, que el .locres entre, que el resultado\n"
+                      "       cierre). Corré la instalación normal sin --out.\n"
+                      "       Si igual querés escribirlo a mano, sumá --allow-in-paks.")
+            else:
+                print("ERROR: ese .pak quedaria dentro de la carpeta Paks del juego, asi que\n"
+                      "       Unreal lo carga igual que si estuviera instalado: --uninstall no\n"
+                      "       lo borra y, despues de un parche, tapa los textos con la version\n"
+                      "       vieja.\n"
+                      "       Escribilo fuera de la carpeta del juego. Si es a proposito, sumá\n"
+                      "       --allow-in-paks.")
             return 2
 
     out_dir = os.path.dirname(os.path.abspath(out_path)) or "."

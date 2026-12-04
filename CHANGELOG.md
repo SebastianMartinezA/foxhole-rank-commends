@@ -1,5 +1,16 @@
 # Changelog
 
+## 1.2.9
+
+Cosméticos de la revisión de 1.2.8. Ningún cambio de comportamiento en la instalación normal.
+
+- El guard distingue el caso en que el `--out` apunta justo al nombre del pak instalado: ahí
+  `--uninstall` sí lo borra, así que el mensaje ya no dice lo contrario (avisa que se saltea las
+  comprobaciones del instalador).
+- `README.md`: `--allow-in-paks` figura en el bloque de ejemplos.
+- `CHANGELOG.md`: la línea del orden de búsqueda dice lo que hace PowerShell (sólo la carpeta del
+  script) y lo que hace Python (después mira el directorio actual).
+
 ## 1.2.8
 
 Cierra el hallazgo de la revisión de 1.2.7. El `.pak` generado sigue siendo idéntico byte a byte
@@ -11,8 +22,8 @@ para el mismo pak de entrada.
   `--allow-in-paks` escribe igual.
 - `README.md`: aclarado en «Opciones», y «un parche deja los textos de la versión anterior» (no
   sólo los rangos).
-- La búsqueda del script prueba primero su propio directorio y después el directorio actual, en
-  los dos instaladores.
+- La búsqueda del juego prueba el directorio del script antes que el resto (Python mira después
+  el directorio actual; PowerShell sólo usa la carpeta del script).
 
 ## 1.2.7
 

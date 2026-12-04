@@ -127,6 +127,7 @@ python foxhole_rank_commends.py --dry-run                 # qué cambiaría, sin
 python foxhole_rank_commends.py --style abr               # solo abreviaturas (nametag/F1)
 python foxhole_rank_commends.py --extract vanilla.locres  # sacar el locres original
 python foxhole_rank_commends.py --no-install --out mipak.pak
+python foxhole_rank_commends.py --no-install --out mipak.pak --allow-in-paks
 ```
 
 Con `--no-install` y `--out` se genera un `.pak` suelto. Correlo con el zip fuera de la carpeta
