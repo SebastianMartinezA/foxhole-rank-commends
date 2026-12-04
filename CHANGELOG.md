@@ -1,5 +1,18 @@
 # Changelog
 
+## 1.2.7
+
+Pensado para el caso de uso real de quien lo instala. El `.pak` generado sigue siendo idéntico
+byte a byte para el mismo pak de entrada.
+
+- Si el zip se descomprime adentro de `War\Content\Paks` (o de la carpeta del juego), los dos
+  instaladores toman esa ubicación primero y no dependen de la autodetección. Es como se
+  instala la mayoría de los mods de Foxhole: tirarlo en la carpeta de mods y correrlo.
+- `README.md` reordenado: primero qué hace, los tres pasos de instalación y cómo desinstalar;
+  la tabla de rangos, el detalle técnico y la verificación van abajo. Se agregó una sección de
+  problemas comunes y se unificaron dos secciones que decían lo mismo sobre por qué no hay un
+  `.pak` prearmado.
+
 ## 1.2.6
 
 Tercera pasada: cierra lo que dejó anotado la auditoría de 1.2.5. El `.pak` generado sigue

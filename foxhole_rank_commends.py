@@ -37,7 +37,7 @@ import struct
 import sys
 import zlib
 
-MOD_VERSION = "1.2.6"
+MOD_VERSION = "1.2.7"
 
 # Antes que nada: si lo corre un Python viejo, el error real saldria mucho despues y con
 # una traza que no dice nada (o peor, leyendo el pak como si estuviera corrupto).
@@ -592,7 +592,14 @@ def find_game_pak(explicit_game=None, explicit_pak=None):
     if explicit_game:
         dirs = [normalize_game_dir(explicit_game) or explicit_game]
     else:
-        dirs = candidate_game_dirs()
+        # si el zip se descomprimio adentro de War\Content\Paks (o de la carpeta del
+        # juego), esa ubicacion manda: es donde el usuario lo puso
+        dirs = []
+        for base in (os.getcwd(), os.path.dirname(os.path.abspath(__file__))):
+            g = normalize_game_dir(base)
+            if g and g not in dirs:
+                dirs.append(g)
+        dirs += [d for d in candidate_game_dirs() if d not in dirs]
     for g in dirs:
         if not g:
             continue

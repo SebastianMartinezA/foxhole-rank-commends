@@ -38,7 +38,7 @@ trap {
     Write-Host ('ERROR: ' + $_.Exception.Message) -ForegroundColor Red
     exit 2
 }
-$ModVersion  = '1.2.6'
+$ModVersion  = '1.2.7'
 $ModFileName = 'War-WindowsNoEditor_RankCommends_P.pak'
 $Thresholds  = @(1, 4, 8, 20, 50, 100, 150, 200, 500, 800, 1200, 1800, 2700, 4000,
                  6000, 9000, 13500, 20000, 30000, 40000, 50000)
@@ -601,7 +601,14 @@ function Find-PaksDir {
         if ($g) { $dirs = @($g) }
     }
     else {
-        $dirs = Get-CandidateGameDirs
+        $dirs = @()
+        # si el usuario descomprimio esto dentro de War\Content\Paks (o de la carpeta del
+        # juego), esa ubicacion manda: no hace falta que la autodeteccion acierte
+        if ($PSScriptRoot) {
+            $own = Resolve-GameDir -Path $PSScriptRoot
+            if ($own) { $dirs += $own }
+        }
+        $dirs += Get-CandidateGameDirs
     }
     # prefiero una carpeta que tenga el pak base: una 'Paks' huerfana no sirve
     # para instalar (pero si para desinstalar, asi que la guardo de reserva)
