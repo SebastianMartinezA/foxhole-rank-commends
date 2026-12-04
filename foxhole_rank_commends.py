@@ -37,7 +37,7 @@ import struct
 import sys
 import zlib
 
-MOD_VERSION = "1.2.9"
+MOD_VERSION = "1.2.10"
 
 # Antes que nada: si lo corre un Python viejo, el error real saldria mucho despues y con
 # una traza que no dice nada (o peor, leyendo el pak como si estuviera corrupto).
@@ -586,9 +586,11 @@ def looks_like_game_paks(path):
     """True si `path` esta dentro de una carpeta .../War/Content/Paks."""
     d = os.path.abspath(path)
     for _ in range(8):
-        if (os.path.basename(d).lower() == "paks"
-                and os.path.basename(os.path.dirname(d)).lower() == "content"
-                and os.path.basename(os.path.dirname(os.path.dirname(d))).lower() == "war"):
+        if (os.path.normcase(os.path.basename(d)) == os.path.normcase("Paks")
+                and os.path.normcase(os.path.basename(os.path.dirname(d)))
+                == os.path.normcase("Content")
+                and os.path.normcase(os.path.basename(os.path.dirname(os.path.dirname(d))))
+                == os.path.normcase("War")):
             return True
         parent = os.path.dirname(d)
         if parent == d:
@@ -767,7 +769,7 @@ def main(argv=None):
     ap.add_argument("--list", action="store_true", help="print the rank table and exit")
     ap.add_argument("--allow-in-paks", action="store_true",
                     help="permitir escribir un .pak suelto dentro de War/Content/Paks "
-                         "(el juego lo carga y --uninstall no lo borra)")
+                         "(Unreal lo carga como mod instalado)")
     ap.add_argument("--uninstall", action="store_true", help="delete the mod pak")
     args = ap.parse_args(argv)
 
@@ -950,22 +952,14 @@ def main(argv=None):
     # como un mod instalado, --uninstall no lo borra y despues de un parche tapa los textos
     # con la version vieja. Es el error facil si el zip se descomprimio ahi adentro.
     if (args.out or args.no_install or not install_paks_dir):
-        if (looks_like_game_paks(os.path.dirname(os.path.abspath(out_path)))
-                and not args.allow_in_paks):
-            if os.path.basename(out_path).lower() == MOD_PAK_NAME.lower():
-                print("ERROR: ese es el nombre del pak instalado y la ruta cae dentro de\n"
-                      "       War\\Content\\Paks. --uninstall si lo borra, pero escribirlo por\n"
-                      "       afuera se saltea las comprobaciones del instalador (que el pak\n"
-                      "       base sea el correcto, que el .locres entre, que el resultado\n"
-                      "       cierre). Corré la instalación normal sin --out.\n"
-                      "       Si igual querés escribirlo a mano, sumá --allow-in-paks.")
-            else:
-                print("ERROR: ese .pak quedaria dentro de la carpeta Paks del juego, asi que\n"
-                      "       Unreal lo carga igual que si estuviera instalado: --uninstall no\n"
-                      "       lo borra y, despues de un parche, tapa los textos con la version\n"
-                      "       vieja.\n"
-                      "       Escribilo fuera de la carpeta del juego. Si es a proposito, sumá\n"
-                      "       --allow-in-paks.")
+        dst_dir = os.path.dirname(os.path.abspath(out_path))
+        if looks_like_game_paks(dst_dir) and not args.allow_in_paks:
+            print("ERROR: esa ruta cae dentro de War\\Content\\Paks, asi que Unreal lo carga\n"
+                  "       como un mod instalado, igual que si hubieras corrido la\n"
+                  "       instalacion. Despues de un parche del juego, ese pak viejo tapa\n"
+                  "       los textos hasta que lo regeneres.\n"
+                  "       Escribilo fuera de la carpeta del juego. Si es a proposito, sumá\n"
+                  "       --allow-in-paks.")
             return 2
 
     out_dir = os.path.dirname(os.path.abspath(out_path)) or "."

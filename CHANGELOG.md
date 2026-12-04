@@ -1,5 +1,19 @@
 # Changelog
 
+## 1.2.10
+
+Cierra los hallazgos de la revisión de 1.2.9 (Opus y Neon dijeron lo mismo por lados distintos). La
+instalación normal no cambia: mismo pak, mismo SHA-256.
+
+- El guard de `--no-install` / `--out` / `--locres` dentro de `War\Content\Paks` usa un solo
+  mensaje, cierto en todos los casos: Unreal lo carga como mod instalado y un parche del juego lo
+  deja tapando los textos. Antes el texto decía «se saltea las comprobaciones del instalador»
+  (falso: para cuando el guard corre, esas comprobaciones ya pasaron) y afirmaba que
+  `--uninstall` lo borraría incluso cuando la salida caía en una subcarpeta que el desinstalador
+  no mira.
+- La detección de la carpeta del juego usa `os.path.normcase` en vez de `.lower()`, para comparar
+  nombres como lo hace el sistema de archivos.
+
 ## 1.2.9
 
 Cosméticos de la revisión de 1.2.8. Ningún cambio de comportamiento en la instalación normal.

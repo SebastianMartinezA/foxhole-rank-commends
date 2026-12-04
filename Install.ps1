@@ -38,7 +38,7 @@ trap {
     Write-Host ('ERROR: ' + $_.Exception.Message) -ForegroundColor Red
     exit 2
 }
-$ModVersion  = '1.2.9'
+$ModVersion  = '1.2.10'
 $ModFileName = 'War-WindowsNoEditor_RankCommends_P.pak'
 $Thresholds  = @(1, 4, 8, 20, 50, 100, 150, 200, 500, 800, 1200, 1800, 2700, 4000,
                  6000, 9000, 13500, 20000, 30000, 40000, 50000)
