@@ -1,189 +1,188 @@
 # Foxhole Rank Commends
 
-Mod de cliente para Foxhole: al lado del rango muestra el mínimo de commends acumulados
-que hacen falta para tenerlo.
+Client-side mod for Foxhole: next to the rank, it shows the minimum number of accumulated
+commends required to hold it.
 
 ```
 [Lt | 1,800+] PlayerName
 ```
 
-Funciona para las dos facciones: el juego usa strings distintos para Warden y Colonial, así
-que cada uno ve sus propios nombres con el número correcto.
+Works for both factions: the game uses separate strings for Warden and Colonial, so each side
+sees its own names with the right number.
 
-## Instalación
+## Installation
 
-1. Cerrá Foxhole.
-2. Descomprimí el zip donde quieras. Si Windows lo marca como bloqueado, antes de extraer:
-   clic derecho en el zip > Propiedades > Desbloquear.
-3. Doble clic en `Instalar-Mod.bat`. Si aparece SmartScreen: "Más información" >
-   "Ejecutar de todas formas".
+1. Close Foxhole.
+2. Unzip the archive anywhere you like. If Windows marks it as blocked, before extracting:
+   right click the zip > Properties > Unblock.
+3. Double click `Install-Mod.bat`. If SmartScreen appears: "More info" > "Run anyway".
 
-Eso es todo. No hay que instalar Python ni nada más: usa el Windows PowerShell que ya viene
-en Windows 10 y 11. El script te dice qué pak leyó y qué pak escribió.
+That is all. You do not need to install Python or anything else: it uses the Windows PowerShell
+that ships with Windows 10 and 11. The script tells you which pak it read and which one it wrote.
 
-Sirve descomprimirlo en cualquier lado, incluso adentro de `War\Content\Paks`: si está ahí,
-esa carpeta se prueba primero y el instalador no depende de la autodetección de Steam.
+Unzipping it anywhere works, including inside `War\Content\Paks`: if it is there, that folder is
+tried first and the installer does not depend on Steam autodetection.
 
-**Después de cada actualización de Foxhole, volvé a correr `Instalar-Mod.bat`.** El mod lleva
-una copia del `.locres` de tu cliente, así que un parche del juego deja los textos de la
-versión anterior hasta que lo regeneres. Son dos clics.
+**After every Foxhole update, run `Install-Mod.bat` again.** The mod carries a copy of your
+client's `.locres`, so a game patch leaves the previous version's text in place until you
+regenerate it. Two clicks.
 
-## Desinstalar
+## Uninstall
 
-Doble clic en `Uninstall.bat`. O borrá `War\Content\Paks\War-WindowsNoEditor_RankCommends_P.pak`.
+Double click `Uninstall.bat`. Or delete `War\Content\Paks\War-WindowsNoEditor_RankCommends_P.pak`.
 
-## Tabla de rangos
+## Rank table
 
-| Rango Warden | Rango Colonial | Commends |
+| Warden rank | Colonial rank | Commends |
 |---|---|---|
-| Rec — Recruit | Rec — Recruit | 1 |
-| Pte — Private | Hop — Hoplite | 4 |
-| Tpr — Trooper | Leg — Legionary | 8 |
-| LCpl — Lance Corporal | WOf — Watch Officer | 20 |
-| Cpl — Corporal | Sig — Signifer | 50 |
-| Sgt — Sergeant | Cen-Dep — Centurion-Deputy | 100 |
-| QM — Quartermaster | Vex — Vexillarius | 150 |
-| CSgt — Company Sergeant | LSgt — Legion-Sergeant | 200 |
-| Bn QM — Battalion Quartermaster | LMaj — Legion-Major | 500 |
-| Bn Maj — Battalion Major | Cen — Centurion | 800 |
-| 2Lt — Second Lieutenant | Pre-Dep — Prefect-Deputy | 1,200 |
-| Lt — Lieutenant | Cen Prm — Centurion Prime | 1,800 |
-| Capt — Captain | Pre — Prefect | 2,700 |
-| Cmdt — Commandant | Pre Prm — Prefectus Prime | 4,000 |
-| Lt Col — Lieutenant-Colonel | Strt — Strategos | 6,000 |
-| Col — Colonel | Opt — Optio | 9,000 |
-| Brig Gen — Brigadier General | Prae — Praetor | 13,500 |
-| Maj Gen — Major-General | Lgt — Legatus | 20,000 |
-| Lt Gen — Lieutenant-General | Lgt Prm — Legatus Prime | 30,000 |
-| Gen — General | PLM — Polemarch | 40,000 |
-| HAND — The Archon's Hand | SWORD — Sword of Maro | 50,000 |
+| Rec - Recruit | Rec - Recruit | 1 |
+| Pte - Private | Hop - Hoplite | 4 |
+| Tpr - Trooper | Leg - Legionary | 8 |
+| LCpl - Lance Corporal | WOf - Watch Officer | 20 |
+| Cpl - Corporal | Sig - Signifer | 50 |
+| Sgt - Sergeant | Cen-Dep - Centurion-Deputy | 100 |
+| QM - Quartermaster | Vex - Vexillarius | 150 |
+| CSgt - Company Sergeant | LSgt - Legion-Sergeant | 200 |
+| Bn QM - Battalion Quartermaster | LMaj - Legion-Major | 500 |
+| Bn Maj - Battalion Major | Cen - Centurion | 800 |
+| 2Lt - Second Lieutenant | Pre-Dep - Prefect-Deputy | 1,200 |
+| Lt - Lieutenant | Cen Prm - Centurion Prime | 1,800 |
+| Capt - Captain | Pre - Prefect | 2,700 |
+| Cmdt - Commandant | Pre Prm - Prefectus Prime | 4,000 |
+| Lt Col - Lieutenant-Colonel | Strt - Strategos | 6,000 |
+| Col - Colonel | Opt - Optio | 9,000 |
+| Brig Gen - Brigadier General | Prae - Praetor | 13,500 |
+| Maj Gen - Major-General | Lgt - Legatus | 20,000 |
+| Lt Gen - Lieutenant-General | Lgt Prm - Legatus Prime | 30,000 |
+| Gen - General | PLM - Polemarch | 40,000 |
+| HAND - The Archon's Hand | SWORD - Sword of Maro | 50,000 |
 
-Cada fila se transforma en `[abreviatura | total+]`: Warden 12 queda `[Lt | 1,800+]` y
-Colonial 12 queda `[Cen Prm | 1,800+]`.
+Every row becomes `[abbreviation | total+]`: Warden 12 reads `[Lt | 1,800+]` and Colonial 12
+reads `[Cen Prm | 1,800+]`.
 
-## Dónde se ve
+## Where it shows
 
-El mod no agrega interfaz: reescribe los strings de rango del cliente, así que el número
-aparece donde el juego ya escribe ese rango. Por los nombres de clave del locres, eso son la
-abreviatura del nametag sobre el soldado (`RankNameAbr*`) y el menú de jugadores (F1), y el
-nombre completo en tooltips, alertas de ascenso y la alerta global de rango distinguido.
+The mod adds no interface of its own: it rewrites the client's rank strings, so the number appears
+wherever the game already prints that rank. Judging by the locres key names, that is the nametag
+abbreviation over the soldier (`RankNameAbr*`) and the player list (F1), plus the full name in
+tooltips, promotion alerts and the distinguished rank global alert.
 
-Eso es lo que dicen las claves del propio cliente, no una prueba dentro del juego (ver
-"Verificación hecha"). Si una pantalla quedó sin el número, es que toma el rango de otro lado.
+That is what the client's own keys say, not a test inside the game (see "Verification done"). If a
+screen is missing the number, it gets the rank from somewhere else.
 
-## Qué cambia y qué no
+## What changes and what does not
 
-Cambia un solo asset: `War/Content/Localization/Foxhole-CodeStrings/en/Foxhole-CodeStrings.locres`.
-Nada de gameplay, blueprints, texturas ni red. El pak del juego no se toca: el mod es un pak
-aparte que Unreal monta encima y gana por prioridad.
+A single asset changes:
+`War/Content/Localization/Foxhole-CodeStrings/en/Foxhole-CodeStrings.locres`. No gameplay,
+blueprints, textures or network code. The game pak is not touched: the mod is a separate pak that
+Unreal mounts on top and wins by priority.
 
-Riesgo de ban: es cosmético y no da ninguna ventaja competitiva. El Code of Conduct excluye de
-esa regla a los mods que no dan ventaja: *"Mods that do not provide the player an unfair
-advantage are not included in this rule"* (https://foxholegame.com/codeofconduct). Dos matices:
+Ban risk: this is cosmetic and gives no competitive advantage. The Code of Conduct excludes mods
+that give no advantage from that rule: *"Mods that do not provide the player an unfair advantage
+are not included in this rule"* (https://foxholegame.com/codeofconduct). Two caveats:
 
-- La FAQ oficial dice que los mods **no están soportados**: *"There are currently no plans to
-  support mods. While not officially supported, there are some visual mods like skins that may
-  work so long as they don't provide an advantage in-game"* (https://foxholegame.com/faq).
-- El aviso de seguridad pide no correr programas externos que alteren el cliente y menciona el
-  riesgo de un ban por VAC
-  (https://foxholegame.com/post/notice-of-upcoming-security-changes). Según cómo lo leo, esto
-  entra en la excepción de los mods sin ventaja: no es un programa separado que corra en
-  paralelo, es un pak de texto que el motor monta encima del pak del juego. Es mi lectura, no
-  una autorización del estudio: si te preocupa la cuenta, no lo instales.
+- The official FAQ says mods are **not supported**: *"There are currently no plans to support
+  mods. While not officially supported, there are some visual mods like skins that may work so
+  long as they don't provide an advantage in-game"* (https://foxholegame.com/faq).
+- The security notice asks players not to run external programs that alter the client and mentions
+  the risk of a VAC ban (https://foxholegame.com/post/notice-of-upcoming-security-changes). As I
+  read it, this falls under the no-advantage mod exception: it is not a separate program running
+  alongside the game, it is a text pak the engine mounts on top of the game pak. That is my
+  reading, not an authorization from the studio: if you care about the account, do not install it.
 
-Hay cientos de mods publicados (la etiqueta `foxhole` de itch lista 246). Aun así es un mod no
-oficial: usalo bajo tu responsabilidad.
+Hundreds of mods are published (itch's `foxhole` tag lists 246). Even so, this is an unofficial
+mod: use it at your own risk.
 
-## Por qué no hay un .pak prearmado
+## Why there is no prebuilt .pak
 
-Un pak hecho con otra versión del cliente arrastra textos viejos. Por eso se construye siempre
-desde tu instalación: el script saca el `.locres` de tu propio `War-WindowsNoEditor.pak`,
-reescribe solo los 84 strings de rango y arma el pak nuevo. Los nombres no están hardcodeados,
-se toman tal como los escribe tu cliente.
+A pak built against another client version drags old text with it. So it is always built from your
+own installation: the script pulls the `.locres` out of your `War-WindowsNoEditor.pak`, rewrites
+only the 84 rank strings and packs the new pak. The names are not hardcoded, they are taken exactly
+as your client writes them.
 
-## Si algo falla
+## If something fails
 
-- **No encuentra el juego.** Leé el mensaje: te va a pedir la ruta. Para obtenerla, Steam >
-  Foxhole > rueda dentada > Administrar > Explorar archivos locales. También sirve pasarla a
-  mano, sea la carpeta del juego, la de `Paks` o el `.exe`:
+- **The game is not found.** Read the message: it will ask you for the path. To get it, Steam >
+  Foxhole > gear icon > Manage > Browse local files. You can also pass it by hand, whether it is
+  the game folder, the `Paks` folder or the `.exe`:
   `powershell -ExecutionPolicy Bypass -File Install.ps1 -GameDir "D:\SteamLibrary\steamapps\common\Foxhole"`
-- **"Cerra Foxhole y volve a intentar".** El pak está abierto por el juego. Cerrarlo del todo
-  (incluido el launcher) y repetir.
-- **Falló la verificación o dice que no pudo leer ningún pak.** El mensaje dice la causa. Si es
-  el formato del pak, el instalador se niega en vez de escribir algo raro: avisá y se actualiza.
-- **Otro mod de localización.** Si también reemplaza `Foxhole-CodeStrings.locres` (un cambio de
-  fuente o de idioma, por ejemplo), los dos escriben el mismo asset y gana el que Unreal monte
-  último. No se rompe nada, se ve el texto de uno de los dos.
+- **"Close Foxhole and try again".** The game holds the pak open. Close it completely (launcher
+  included) and retry.
+- **Verification failed, or it says it could not read any pak.** The message states the cause. If
+  it is the pak format, the installer refuses instead of writing something odd: report it and it
+  gets updated.
+- **Another localization mod.** If it also replaces `Foxhole-CodeStrings.locres` (a font or
+  language change, for example), both write the same asset and whichever Unreal mounts last wins.
+  Nothing breaks, you just see one of the two.
 
-## Opciones (versión Python, opcional)
+## Options (Python version, optional)
 
-`Install.bat` hace lo mismo que `Instalar-Mod.bat` pero con Python 3.8+, y genera un `.pak`
-idéntico byte a byte. Lee el pak entero en memoria: necesita unos 3 GB de RAM libre. Si tenés
-poca memoria, usá la versión PowerShell, que lo lee por partes (el pak pasa los 2 GB).
+`Install.bat` does the same as `Install-Mod.bat` but with Python 3.8+, and produces a byte-identical
+`.pak`. It reads the whole pak into memory: it needs about 3 GB of free RAM. If you are short on
+memory, use the PowerShell version, which reads it in chunks (the pak is over 2 GB).
 
 ```
-python foxhole_rank_commends.py --list                    # tabla de rangos
-python foxhole_rank_commends.py --dry-run                 # qué cambiaría, sin escribir
-python foxhole_rank_commends.py --style abr               # solo abreviaturas (nametag/F1)
-python foxhole_rank_commends.py --extract vanilla.locres  # sacar el locres original
+python foxhole_rank_commends.py --list                    # rank table
+python foxhole_rank_commends.py --dry-run                 # what would change, without writing
+python foxhole_rank_commends.py --style abr               # abbreviations only (nametag/F1)
+python foxhole_rank_commends.py --extract vanilla.locres  # dump the original locres
 python foxhole_rank_commends.py --no-install --out mipak.pak
-python foxhole_rank_commends.py --no-install --out mipak.pak --allow-in-paks  # adentro de Paks
+python foxhole_rank_commends.py --no-install --out mipak.pak --allow-in-paks  # inside Paks
 ```
 
-Con `--no-install` y `--out` se genera un `.pak` suelto. Correlo con el zip fuera de la carpeta
-del juego: si el `.pak` queda dentro de `War\Content\Paks`, Unreal lo carga igual que un mod
-instalado, `--uninstall` no lo ve, y después de un parche del juego tapa los textos con la
-versión vieja. El script se niega a escribirlo ahí salvo que le pases `--allow-in-paks`.
+`--no-install` and `--out` produce a standalone `.pak`. Run them with the zip outside the game
+folder: if the `.pak` lands inside `War\Content\Paks`, Unreal loads it like an installed mod,
+`--uninstall` does not see it, and after a game patch it keeps covering the text with the old
+version. The script refuses to write it there unless you pass `--allow-in-paks`.
 
-## Cómo funciona (técnico)
+## How it works (technical)
 
-- `War-WindowsNoEditor.pak` (pak UE4 versión 3) contiene un único `.locres` con los 2.718
-  strings de texto del juego.
-- El `.locres` es versión 2 ("Optimized"): magic de 16 bytes, `stringTableOffset`, cantidad de
-  entradas, namespaces (`War`, `WarFuzzing`) y una tabla de strings deduplicada con refcounts.
-  Los hashes de key y de namespace se copian tal cual, así que el archivo sigue válido con
-  cualquier variante de hash que use el cliente.
-- Los strings de rango son 84: `RankNameAbrC01..C21`, `RankNameFullC01..C21` (Colonial) y
+- `War-WindowsNoEditor.pak` (UE4 pak version 3) holds a single `.locres` with the game's 2,718
+  text strings.
+- The `.locres` is version 2 ("Optimized"): 16-byte magic, `stringTableOffset`, entry count,
+  namespaces (`War`, `WarFuzzing`) and a deduplicated string table with refcounts. Key and
+  namespace hashes are copied as they are, so the file stays valid with whatever hash variant the
+  client uses.
+- There are 84 rank strings: `RankNameAbrC01..C21`, `RankNameFullC01..C21` (Colonial) and
   `RankNameAbrW01..W21`, `RankNameFullW01..W21` (Warden).
-- El script los reescribe a `[<nombre> | <total>+]` y reconstruye el pak con el mismo mount
-  point (`../../../`), el mismo formato y sin compresión, igual que los mods de referencia que
-  ya funcionan en el juego.
+- The script rewrites them to `[<name> | <total>+]` and rebuilds the pak with the same mount point
+  (`../../../`), the same format and no compression, matching the reference mods that already work
+  in the game.
 
-## Verificación hecha
+## Verification done
 
-- Tabla de rangos: 21 por facción, estructura 1.64→1.67 sin cambios (los release notes de 1.65,
-  1.66 y 1.67 no tocan rangos ni commends). Los totales salen de la revisión del 2026-07-28 de
-  la wiki oficial, cuyo resumen de edición es "Updated commend amounts according to game files"
-  (datamine del cliente). Esa edición reemplazó los valores heredados de la escalera pre-1.63
-  por 4000 / 6000 / 9000 / 13500 / 20000 / 30000 / 40000 / 50000. Cierran con la aritmética de
-  los deltas.
-- Los nombres y la numeración se contrastaron contra el `.locres` real del cliente: 84/84
-  strings existen y coinciden (una sola diferencia de ortografía: el juego dice `Signifer`, la
-  wiki dice "Signifier"; manda el cliente).
-- Reader/writer de `.locres`: parsear el archivo real y volver a serializarlo da un archivo
-  idéntico byte a byte (221.173 bytes), o sea que la reconstrucción es fiel en encodings
-  UTF-8/UTF-16, tabla de strings, refcounts, offsets y hashes.
-- El `.pak` generado se leyó y descomprimió con una herramienta independiente (`u4pak`) además
-  del propio lector: mismo path, mismo payload.
-- Diff semántico: contra el `.locres` vanilla del cliente se cambian exactamente 84 valores y
-  ninguno más.
-- Los dos instaladores se corrieron de punta a punta sobre un pak de prueba y generan el mismo
-  `.pak` byte a byte, tanto instalando como reinstalando.
+- Rank table: 21 per faction, structure unchanged from 1.64 to 1.67 (the 1.65, 1.66 and 1.67
+  release notes do not touch ranks or commends). Totals come from the 2026-07-28 revision of the
+  official wiki, whose edit summary reads "Updated commend amounts according to game files" (a
+  client datamine). That edit replaced the values inherited from the pre-1.63 ladder with 4000 /
+  6000 / 9000 / 13500 / 20000 / 30000 / 40000 / 50000. They close with the arithmetic of the
+  deltas.
+- Names and numbering were checked against the client's real `.locres`: 84/84 strings exist and
+  match (one spelling difference only: the game says `Signifer`, the wiki says "Signifier"; the
+  client wins).
+- `.locres` reader/writer: parsing the real file and serializing it back yields a byte-identical
+  file (221,173 bytes), meaning the rebuild is faithful in UTF-8/UTF-16 encodings, string table,
+  refcounts, offsets and hashes.
+- The generated `.pak` was read and unpacked with an independent tool (`u4pak`) on top of the
+  project's own reader: same path, same payload.
+- Semantic diff: against the client's vanilla `.locres`, exactly 84 values change and nothing else.
+- Both installers ran end to end on a test pak and produce the same `.pak` byte for byte, both when
+  installing and when reinstalling.
 
-No verificado (no hay Foxhole instalado acá): el render dentro del juego. El formato está
-validado contra un mod real que hoy funciona en el cliente y contra un round-trip byte a byte.
-Los instaladores se probaron sobre PowerShell 7 en Linux; en Windows con PowerShell 5.1 todavía
-no se ejecutaron.
+Not verified (there is no Foxhole installed here): the render inside the game. The format is
+validated against a real mod that works in the client today and against a byte-for-byte round trip.
+The installers were tested on PowerShell 7 on Linux; they have not been run on Windows with
+PowerShell 5.1 yet.
 
-## Referencias
+## References
 
-- Rank & Level — https://foxhole.wiki.gg/wiki/Rank_%26_Level
-- Update 67 release notes — https://www.foxholegame.com/post/update-67-release-notes
-- Técnica de override de locres en Foxhole (mod de referencia) —
+- Rank & Level: https://foxhole.wiki.gg/wiki/Rank_%26_Level
+- Update 67 release notes: https://www.foxholegame.com/post/update-67-release-notes
+- Locres override technique in Foxhole (reference mod):
   https://goliaten.itch.io/foxhole-headpat-commend
-- Especificación del formato .locres — https://github.com/akintos/UnrealLocres
-- u4pak — https://github.com/panzi/u4pak
+- .locres format specification: https://github.com/akintos/UnrealLocres
+- u4pak: https://github.com/panzi/u4pak
 
-## Licencia
+## License
 
-MIT: ver [LICENSE](LICENSE).
+MIT: see [LICENSE](LICENSE).

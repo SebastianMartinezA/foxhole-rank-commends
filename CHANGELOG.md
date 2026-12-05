@@ -1,134 +1,142 @@
 # Changelog
 
+## 1.3.0
+
+Everything is in English now: README, changelog, code comments and all console output. The
+generated `.pak` is byte-identical to 1.2.10 for the same input pak.
+
+- `Instalar-Mod.bat` is now `Install-Mod.bat`, to match the rest of the file names. The README
+  points to the new name.
+- Console messages, `--help` text and error messages are English. They say the same things as
+  before; no behavior changed.
+
 ## 1.2.10
 
-Cierra los hallazgos de la revisión de 1.2.9 (Opus y Neon dijeron lo mismo por lados distintos). La
-instalación normal no cambia: mismo pak, mismo SHA-256.
+Closes the findings from the 1.2.9 review (Opus and Neon reported the same defect from different
+angles). The normal installation does not change: same pak, same SHA-256.
 
-- El guard de `--no-install` / `--out` / `--locres` dentro de `War\Content\Paks` usa un solo
-  mensaje, cierto en todos los casos: Unreal lo carga como mod instalado y un parche del juego lo
-  deja tapando los textos. Antes el texto decía «se saltea las comprobaciones del instalador»
-  (falso: para cuando el guard corre, esas comprobaciones ya pasaron) y afirmaba que
-  `--uninstall` lo borraría incluso cuando la salida caía en una subcarpeta que el desinstalador
-  no mira.
-- La detección de la carpeta del juego usa `os.path.normcase` en vez de `.lower()`, para comparar
-  nombres como lo hace el sistema de archivos.
+- The guard for `--no-install` / `--out` / `--locres` inside `War\Content\Paks` uses a single
+  message that is true in every case: Unreal loads it as an installed mod and a game patch leaves
+  it covering the text. The previous text claimed the installer checks were skipped (false: by the
+  time the guard runs, they already ran) and claimed `--uninstall` would delete it even when the
+  output landed in a subfolder the uninstaller never looks at.
+- Game folder detection uses `os.path.normcase` instead of `.lower()`, so names compare the way the
+  filesystem does.
 
 ## 1.2.9
 
-Cosméticos de la revisión de 1.2.8. Ningún cambio de comportamiento en la instalación normal.
+Cosmetics from the 1.2.8 review. No behavior change in the normal installation.
 
-- El guard distingue el caso en que el `--out` apunta justo al nombre del pak instalado: ahí
-  `--uninstall` sí lo borra, así que el mensaje ya no dice lo contrario (avisa que se saltea las
-  comprobaciones del instalador).
-- `README.md`: `--allow-in-paks` figura en el bloque de ejemplos.
-- `CHANGELOG.md`: la línea del orden de búsqueda dice lo que hace PowerShell (sólo la carpeta del
-  script) y lo que hace Python (después mira el directorio actual).
+- The guard distinguishes the case where `--out` points exactly at the installed pak name: there
+  `--uninstall` does delete it, so the message no longer says otherwise.
+- `README.md`: `--allow-in-paks` appears in the example block.
+- `CHANGELOG.md`: the search-order line states what PowerShell does (script folder only) and what
+  Python does (then the current directory).
 
 ## 1.2.8
 
-Cierra el hallazgo de la revisión de 1.2.7. El `.pak` generado sigue siendo idéntico byte a byte
-para el mismo pak de entrada.
+Closes the finding from the 1.2.7 review. The generated `.pak` stays byte-identical for the same
+input pak.
 
-- `--no-install` y `--out` ya no pueden dejar un `.pak` suelto dentro de `War\Content\Paks`. Si
-  cae ahí, Unreal lo carga como un mod instalado, `--uninstall` no lo borra y un parche del
-  juego lo deja tapando los textos con la versión vieja. El script se niega y explica; con
-  `--allow-in-paks` escribe igual.
-- `README.md`: aclarado en «Opciones», y «un parche deja los textos de la versión anterior» (no
-  sólo los rangos).
-- La búsqueda del juego prueba el directorio del script antes que el resto (Python mira después
-  el directorio actual; PowerShell sólo usa la carpeta del script).
+- `--no-install` and `--out` can no longer leave a loose `.pak` inside `War\Content\Paks`. If it
+  lands there, Unreal loads it as an installed mod, `--uninstall` does not remove it, and a game
+  patch leaves it covering the text with the old version. The script refuses and explains;
+  `--allow-in-paks` writes it anyway.
+- `README.md`: clarified under "Options", and "a patch leaves the previous version's text" (not
+  only the ranks).
+- Game detection tries the script directory before the rest (Python then looks at the current
+  directory; PowerShell uses the script folder only).
 
 ## 1.2.7
 
-Pensado para el caso de uso real de quien lo instala. El `.pak` generado sigue siendo idéntico
-byte a byte para el mismo pak de entrada.
+Built around how people actually install it. The generated `.pak` stays byte-identical for the same
+input pak.
 
-- Si el zip se descomprime adentro de `War\Content\Paks` (o de la carpeta del juego), los dos
-  instaladores toman esa ubicación primero y no dependen de la autodetección. Es como se
-  instala la mayoría de los mods de Foxhole: tirarlo en la carpeta de mods y correrlo.
-- `README.md` reordenado: primero qué hace, los tres pasos de instalación y cómo desinstalar;
-  la tabla de rangos, el detalle técnico y la verificación van abajo. Se agregó una sección de
-  problemas comunes y se unificaron dos secciones que decían lo mismo sobre por qué no hay un
-  `.pak` prearmado.
+- If the zip is extracted inside `War\Content\Paks` (or inside the game folder), both installers
+  take that location first and do not depend on autodetection. This is how most Foxhole mods are
+  installed: drop it in the mods folder and run it.
+- `README.md` reordered: first what it does, the three installation steps and how to uninstall;
+  the rank table, the technical detail and the verification go below. A troubleshooting section
+  was added and two sections that repeated the same point about the missing prebuilt `.pak` were
+  merged.
 
 ## 1.2.6
 
-Tercera pasada: cierra lo que dejó anotado la auditoría de 1.2.5. El `.pak` generado sigue
-siendo idéntico byte a byte para el mismo pak de entrada.
+Third pass: closes what the 1.2.5 audit left open. The generated `.pak` stays byte-identical for the
+same input pak.
 
-- `Install.ps1`: `File::Replace` recibe `[NullString]::Value` como tercer argumento. Con `$null`
-  PowerShell lo convierte a cadena vacía, .NET tira `ArgumentException` y el reemplazo caía
-  siempre al respaldo `Move -Force` (que en PowerShell 5.1 sí borra el destino antes de mover).
-  O sea: la ventana sin mod que 1.2.5 decía haber cerrado seguía abierta. Reproducido y
-  corregido.
-- `Install.bat`: evalúa el código de salida contra 0, igual que `Uninstall.bat`.
-- `foxhole_rank_commends.py`: la regex de `libraryfolders.vdf` tampoco cruza saltos de línea,
-  como la de PowerShell.
-- Correcciones de redacción: el mensaje «no pude leer ningún pak» también es del script Python,
-  el README remite a «Verificación hecha», y el changelog de 1.2.5 ya no da por observado un
-  error que no se reprodujo.
+- `Install.ps1`: `File::Replace` receives `[NullString]::Value` as the third argument. With `$null`,
+  PowerShell converts it to an empty string, .NET throws `ArgumentException` and the replace always
+  fell back to `Move -Force` (which on PowerShell 5.1 does delete the target before moving). In
+  other words, the window without the mod that 1.2.5 claimed to have closed was still open.
+  Reproduced and fixed.
+- `Install.bat`: checks the exit code against 0, same as `Uninstall.bat`.
+- `foxhole_rank_commends.py`: the `libraryfolders.vdf` regex does not cross line breaks either, as
+  in the PowerShell version.
+- Wording fixes: the "could not read any pak" message is also from the Python script, the README
+  points to "Verification done", and the 1.2.5 entry no longer treats an unreproduced error as
+  observed.
 
 ## 1.2.5
 
-Segunda pasada de la revisión previa a publicar. El `.pak` generado sigue siendo idéntico byte
-a byte al de 1.2.4 para el mismo pak de entrada.
+Second pass of the pre-publication review. The generated `.pak` stays byte-identical to 1.2.4 for
+the same input pak.
 
-- `Install.ps1`: una entrada ilegible de `libraryfolders.vdf` ya no corta la autodetección. El
-  regex podía capturar `\0` o caracteres de control de un VDF mal formado, y `Path::Combine`
-  los rechaza en .NET Framework: el instalador abortaba con «Illegal characters in path» en vez
-  de pedir la ruta. Ahora se sanearon y cada entrada va en su propio `try`.
-- `Install.ps1`: la escritura del `.pak` usa `File::Replace` (o `Move -Force`) en vez de borrar
-  y después mover: no queda una ventana sin mod si el segundo paso falla.
-- `Install.ps1`: la verificación compara contra el valor exacto que se calculó para cada clave
-  reescrita, no contra un patrón de «parece un rango».
-- `Install.bat`: exige Python 3.8+ (antes aceptaba Python 2, que después fallaba con un
-  mensaje que parecía un pak corrupto) y el script lo verifica también al arrancar.
-- `Install.ps1`: la regex de `libraryfolders.vdf` ya no cruza saltos de línea, y la validación
-  de candidatos (unidad desconectada, caracteres inválidos) va en su propio `try`.
-- `Uninstall.bat`: evalúa el código de salida de PowerShell contra 0 en vez de `errorlevel 1`.
-- `Install.ps1`: al no poder leer ningún pak, dice eso en vez de «no encontré el locres»; solo
-  cuando todos los candidatos fallaron.
-- `README.md`: «Dónde se ve» ya no afirma que se verificó dentro del juego; describe lo que
-  dicen las claves del locres y remite a la sección de verificación.
+- `Install.ps1`: an unreadable `libraryfolders.vdf` entry no longer breaks autodetection. The regex
+  could capture `\0` or control characters from a malformed VDF, and `Path::Combine` rejects them
+  in .NET Framework: the installer aborted with "Illegal characters in path" instead of asking for
+  the path. They are now sanitized and each entry runs in its own `try`.
+- `Install.ps1`: the `.pak` write uses `File::Replace` (or `Move -Force`) instead of deleting and
+  then moving, so no window without the mod is left if the second step fails.
+- `Install.ps1`: verification compares against the exact value computed for each rewritten key,
+  not against a "looks like a rank" pattern.
+- `Install.bat`: requires Python 3.8+ (it used to accept Python 2, which then failed with a message
+  that looked like a corrupt pak) and the script checks it at startup too.
+- `Install.ps1`: the `libraryfolders.vdf` regex no longer crosses line breaks, and candidate
+  validation (disconnected drive, invalid characters) runs in its own `try`.
+- `Uninstall.bat`: checks PowerShell's exit code against 0 instead of `errorlevel 1`.
+- `Install.ps1`: when no pak can be read, it says so instead of "could not find the locres", and
+  only after every candidate failed.
+- `README.md`: "Where it shows" no longer claims it was verified inside the game; it describes what
+  the locres keys say and points to the verification section.
 
 ## 1.2.4
 
-Arreglos de la revisión previa a publicar (Opus + Neon). No cambia lo que hace el mod: el
-`.pak` generado es idéntico byte a byte al de 1.2.3 sobre el mismo pak de entrada.
+Fixes from the pre-publication review (Opus + Neon). Does not change what the mod does: the
+generated `.pak` is byte-identical to 1.2.3 for the same input pak.
 
-- `Uninstall.bat` ahora desinstala por PowerShell (`Install.ps1 -Uninstall`) y no exige
-  Python. Antes, quien instalaba con `Instalar-Mod.bat` no podía desinstalar con el botón.
-- `Install.bat` detecta Python ejecutándolo (`python -c "import sys"`) en vez de `where
-  python`, que en Windows 10/11 da por bueno el alias de la Microsoft Store; y devuelve el
-  código de salida real del script en vez de 0.
-- El instalador Python escribe a `.tmp` y renombra: si se corta a mitad no deja un `.pak`
-  truncado en `Paks`. También avisa si no puede escribir o borrar, en vez de tirar una traza.
-- El Python ya no toma otros `_P.pak` (paks de otros mods) como fuente del `.locres`, y
-  reporta el motivo cuando un pak no se puede leer en vez de tragárselo.
-- Registro de Steam: las claves de HKLM guardan `InstallPath`, no `SteamPath`. Ahora se
-  leen las dos.
-- PowerShell: `[System.IO.Path]::Combine` en vez de `Join-Path` al armar rutas de
-  bibliotecas, para que una biblioteca en un disco desconectado no corte el instalador.
-- PowerShell: se conserva la codificación UTF-16 original del string (antes se forzaba
-  ANSI) y la verificación posterior compara sin distinguir mayúsculas sólo donde debe.
-- Sólo se aceptan paks v1-v7 (Foxhole usa v3): v8+ se rechaza con un mensaje claro. Los
-  offsets de bloque relativos se aplican desde v5, como en UE4.
-- `.gitignore` excluye `*.pak` y `*.locres` para que un `git add .` no publique texto del
-  juego.
-- README: Windows 10/11 (no 7), aviso de reinstalar después de cada parche del juego,
-  `Uninstall.bat` documentado y nota sobre otros mods de localización.
+- `Uninstall.bat` now uninstalls through PowerShell (`Install.ps1 -Uninstall`) and no longer
+  requires Python. Before, anyone who installed with `Install-Mod.bat` could not uninstall with the
+  button.
+- `Install.bat` detects Python by running it (`python -c "import sys"`) instead of `where python`,
+  which on Windows 10/11 accepts the Microsoft Store alias; and it returns the script's real exit
+  code instead of 0.
+- The Python installer writes to `.tmp` and renames: a mid-way interruption does not leave a
+  truncated `.pak` in `Paks`. It also reports when it cannot write or delete instead of throwing a
+  traceback.
+- Python no longer takes other `_P.pak` files (paks from other mods) as the locres source, and
+  reports why a pak cannot be read instead of swallowing it.
+- Steam registry: the HKLM keys store `InstallPath`, not `SteamPath`. Both are read now.
+- PowerShell: `[System.IO.Path]::Combine` instead of `Join-Path` when building library paths, so a
+  library on a disconnected drive does not break the installer.
+- PowerShell: the original UTF-16 encoding of the string is preserved (it used to be forced to
+  ANSI) and the later verification compares case-insensitively only where it should.
+- Only v1-v7 paks are accepted (Foxhole uses v3): v8+ is rejected with a clear message. Relative
+  block offsets apply from v5, as in UE4.
+- `.gitignore` excludes `*.pak` and `*.locres` so a `git add .` does not publish game text.
+- README: Windows 10/11 (not 7), a note to reinstall after every game patch, `Uninstall.bat`
+  documented, and a note about other localization mods.
 
 ## 1.2.3
 
-Primera versión publicada. Incluye:
+First published version. Includes:
 
-- Instalador PowerShell (`Instalar-Mod.bat` / `Install.ps1`) sin dependencias: encuentra
-  Foxhole en el registro de Windows, en `libraryfolders.vdf` de cada biblioteca de Steam
-  y en todas las unidades del disco; lee el pak del juego en streaming (pasa los 2 GB).
-- Instalador Python equivalente (`Install.bat` / `foxhole_rank_commends.py`), con salida
-  byte a byte idéntica a la del script de PowerShell.
-- 84 strings de rango reescritos (abreviatura y nombre completo, Colonial y Warden) con
-  el mínimo acumulado de commends: `[Lt | 1,800+]`.
-- `rank_thresholds.json` con la tabla completa de las dos facciones.
-- Desinstalación: `Install.ps1 -Uninstall` o borrar el `.pak`.
+- PowerShell installer (`Install-Mod.bat` / `Install.ps1`) with no dependencies: finds Foxhole in
+  the Windows registry, in each Steam library's `libraryfolders.vdf` and on every drive; reads the
+  game pak in streaming (it is over 2 GB).
+- Equivalent Python installer (`Install.bat` / `foxhole_rank_commends.py`), with output
+  byte-identical to the PowerShell script.
+- 84 rank strings rewritten (abbreviation and full name, Colonial and Warden) with the minimum
+  accumulated commends: `[Lt | 1,800+]`.
+- `rank_thresholds.json` with the full table for both factions.
+- Uninstall: `Install.ps1 -Uninstall` or delete the `.pak`.

@@ -24,8 +24,8 @@ Foxhole-CodeStrings.locres, which lives inside the game's own pak file
 Nothing else is touched: no gameplay values, no blueprints, no textures.
 Delete the generated .pak to uninstall.
 
-Stdlib only. Probado sobre un pak v3 de prueba (no dentro del juego). En Windows
-el camino recomendado es Instalar-Mod.bat (PowerShell), que no necesita Python.
+Stdlib only. Tested against a test v3 pak (not inside the game). On Windows the
+recommended route is Install-Mod.bat (PowerShell), which does not need Python.
 """
 
 import argparse
@@ -37,14 +37,14 @@ import struct
 import sys
 import zlib
 
-MOD_VERSION = "1.2.10"
+MOD_VERSION = "1.3.0"
 
-# Antes que nada: si lo corre un Python viejo, el error real saldria mucho despues y con
-# una traza que no dice nada (o peor, leyendo el pak como si estuviera corrupto).
+# Check this first: on an old Python the real error would show up much later, with an
+# unhelpful traceback (or worse, the pak would be read as if it were corrupt).
 if sys.version_info < (3, 8):
     sys.stderr.write(
-        "ERROR: este script necesita Python 3.8 o mas (estas usando %d.%d).\n"
-        "       En Windows no hace falta Python: usa Instalar-Mod.bat.\n"
+        "ERROR: this script requires Python 3.8 or newer (you are running %d.%d).\n"
+        "       On Windows you do not need Python: use Install-Mod.bat.\n"
         % (sys.version_info[0], sys.version_info[1]))
     sys.exit(2)
 
@@ -332,16 +332,16 @@ class Locres:
 # .pak  (read: v1-v7 uncompressed + zlib; write: v3, same shape as the
 #        reference client-side Foxhole mods, verified against a working one)
 #
-# v8+ cambia el layout del footer (bloque de compression methods) y trae el
-# indice codificado de v10/v11. No esta implementado: se rechaza con un
-# mensaje claro en vez de leer offsets equivocados.
+# v8+ changes the footer layout (compression methods block) and v10/v11 add
+# the encoded index. Not implemented: such paks are rejected with a clear
+# message instead of reading the wrong offsets.
 # ----------------------------------------------------------------------------
 
 SUPPORTED_PAK_VERSIONS = range(1, 8)
 
 
 def pak_read_footer(data):
-    """Ubica el footer buscando el magic en los ultimos 512 bytes."""
+    """Locate the footer by searching for the magic in the last 512 bytes."""
     start = max(0, len(data) - 512)
     found = None
     for i in range(start, len(data) - 31):
@@ -359,8 +359,8 @@ def pak_read_footer(data):
     ver, idx_off, idx_size, off = found
     if ver not in SUPPORTED_PAK_VERSIONS:
         raise ValueError(
-            "pak v%d: este script soporta v1-v7 (el cliente de Foxhole usa v3). "
-            "Si el juego cambio el formato, hay que actualizar el mod." % ver)
+            "pak v%d: this script supports v1-v7 (the Foxhole client uses v3). "
+            "If the game changed the format, the mod needs to be updated." % ver)
     return {
         "version": ver,
         "encrypted": False,
@@ -428,7 +428,7 @@ def pak_extract(data, footer, entry):
         return data[r.p:r.p + entry["size"]]
     out = bytearray()
     for start, end in entry["blocks"]:
-        # desde v5 los offsets de bloque son relativos al inicio de la entrada
+        # since v5, block offsets are relative to the start of the entry
         if footer["version"] >= 5:
             start += entry["offset"]
             end += entry["offset"]
@@ -482,7 +482,7 @@ def _steam_roots_windows():
     """Every Steam library root we can find on Windows, C: or any other disk."""
     steam_dirs = []
     # 1. registry: where Steam itself is installed (often not on C:)
-    #    HKCU guarda "SteamPath"; las claves de HKLM guardan "InstallPath".
+    #    HKCU stores "SteamPath"; the HKLM keys store "InstallPath".
     try:
         import winreg
         for hive, key in ((winreg.HKEY_CURRENT_USER, r"Software\Valve\Steam"),
@@ -583,7 +583,7 @@ def normalize_game_dir(path):
 
 
 def looks_like_game_paks(path):
-    """True si `path` esta dentro de una carpeta .../War/Content/Paks."""
+    """True if `path` is inside a .../War/Content/Paks folder."""
     d = os.path.abspath(path)
     for _ in range(8):
         if (os.path.normcase(os.path.basename(d)) == os.path.normcase("Paks")
@@ -609,9 +609,9 @@ def find_game_pak(explicit_game=None, explicit_pak=None):
     if explicit_game:
         dirs = [normalize_game_dir(explicit_game) or explicit_game]
     else:
-        # si el zip se descomprimio adentro de War\Content\Paks (o de la carpeta del
-        # juego), esa ubicacion manda: es donde el usuario lo puso. El directorio del
-        # script primero, para que coincida con lo que hace Install.ps1
+        # if the zip was extracted inside War\Content\Paks (or the game folder), that
+        # location wins: it is where the user put it. The script's own folder goes
+        # first, to match what Install.ps1 does
         dirs = []
         for base in (os.path.dirname(os.path.abspath(__file__)), os.getcwd()):
             g = normalize_game_dir(base)
@@ -630,7 +630,7 @@ def find_game_pak(explicit_game=None, explicit_pak=None):
         if os.path.isdir(paks_dir):
             candidates = [os.path.join(paks_dir, f) for f in os.listdir(paks_dir)
                           if f.lower().endswith(".pak")
-                          and not f.lower().endswith("_p.pak")]   # paks de mods
+                          and not f.lower().endswith("_p.pak")]   # mod paks
             if candidates:
                 candidates.sort(key=lambda f: os.path.getsize(f), reverse=True)
                 return candidates[0]
@@ -697,14 +697,14 @@ def verify(locres, changes):
     if len(a) != len(b):
         problems.append("round-trip changed entry count")
 
-    # 2. cada valor nuevo lleva el formato y el umbral correcto de la tabla
+    # 2. every new value has the expected format and the threshold from the table
     dec = re.compile(r"^\[(.*) \| ([0-9,]+)\+\]$")
     for _e, _old, new, (_kind, _fac, _num, info) in changes:
         m = dec.match(new)
         if not m:
-            problems.append("valor sin formato: %r" % new)
+            problems.append("malformed value: %r" % new)
         elif m.group(2).replace(",", "") != str(info["total"]):
-            problems.append("umbral distinto al de la tabla en %r" % new)
+            problems.append("threshold does not match the table: %r" % new)
 
     return problems
 
@@ -743,8 +743,8 @@ def cmd_uninstall(args):
         try:
             os.remove(target)
         except OSError as exc:
-            print("ERROR: no pude borrar %s (%s)" % (target, exc))
-            print("       Cerra Foxhole y volve a intentar; si sigue, borralo a mano.")
+            print("ERROR: could not delete %s (%s)" % (target, exc))
+            print("       Close Foxhole and try again; if it still fails, delete it by hand.")
             return 3
         print("Removed %s" % target)
     else:
@@ -768,8 +768,8 @@ def main(argv=None):
     ap.add_argument("--extract", help="dump the vanilla .locres to this path and exit")
     ap.add_argument("--list", action="store_true", help="print the rank table and exit")
     ap.add_argument("--allow-in-paks", action="store_true",
-                    help="permitir escribir un .pak suelto dentro de War/Content/Paks "
-                         "(Unreal lo carga como mod instalado)")
+                    help="allow writing a standalone .pak inside War/Content/Paks "
+                         "(Unreal loads it as an installed mod)")
     ap.add_argument("--uninstall", action="store_true", help="delete the mod pak")
     args = ap.parse_args(argv)
 
@@ -788,18 +788,18 @@ def main(argv=None):
     if args.locres:
         locres_bytes = open(args.locres, "rb").read()
         source_desc = args.locres
-        # --locres parchea un archivo suelto: no hay juego donde instalar, asi
-        # que el .pak sale al lado del script y no se anuncia como instalado
+        # --locres patches a standalone file: there is no game to install into, so
+        # the .pak goes next to the script and is not reported as installed
         install_paks_dir = None
     else:
         pak = find_game_pak(args.game_dir, args.pak)
         if not pak:
-            print("No encontre Foxhole automaticamente.")
-            print("Busque en todas las unidades del disco y en las librerias de Steam.")
+            print("Could not find Foxhole automatically.")
+            print("Searched every drive and every Steam library.")
             if sys.stdin is not None and sys.stdin.isatty():
                 try:
-                    answer = input("Pega la ruta de la carpeta Foxhole y Enter "
-                                   "(vacio = salir): ").strip()
+                    answer = input("Paste the path to your Foxhole folder and press Enter "
+                                   "(empty = quit): ").strip()
                 except (EOFError, KeyboardInterrupt):
                     answer = ""
                 if answer:
@@ -808,10 +808,10 @@ def main(argv=None):
                         args.game_dir = g
                         pak = find_game_pak(g, None)
                     if not pak:
-                        print("Esa ruta no sirve: adentro tiene que estar la "
-                              "carpeta 'War' con Content/Paks.")
+                        print("That path will not work: it must contain the "
+                              "'War' folder with Content/Paks.")
             if not pak:
-                print("\nPasala a mano:\n"
+                print("\nPass the path manually:\n"
                       "  python foxhole_rank_commends.py --game-dir \"D:\\SteamLibrary\\steamapps\\common\\Foxhole\"\n"
                       "  python foxhole_rank_commends.py --pak \"D:\\...\\Foxhole\\War\\Content\\Paks\\War-WindowsNoEditor.pak\"")
                 return 2
@@ -822,7 +822,7 @@ def main(argv=None):
         try:
             others = [os.path.join(paks_dir, f) for f in os.listdir(paks_dir)
                       if f.lower().endswith(".pak")
-                      and not f.lower().endswith("_p.pak")   # paks de mods
+                      and not f.lower().endswith("_p.pak")   # mod paks
                       and os.path.join(paks_dir, f) != pak]
             others.sort(key=os.path.getsize, reverse=True)
             candidates += others
@@ -835,7 +835,7 @@ def main(argv=None):
                 data = open(cand, "rb").read()
                 footer = pak_read_footer(data)
                 if footer.get("encrypted"):
-                    skipped.append((cand, "indice encriptado"))
+                    skipped.append((cand, "encrypted index"))
                     continue
                 mount, entries = pak_read_index(data, footer)
                 match = find_locres_entry(mount, entries)
@@ -843,7 +843,7 @@ def main(argv=None):
                     continue
                 locres_bytes = pak_extract(data, footer, match)
             except Exception as exc:
-                # no lo tragamos: si el pak base no se pudo leer, hay que decirlo
+                # do not swallow this: if the base pak could not be read, say so
                 skipped.append((cand, str(exc) or exc.__class__.__name__))
                 continue
             install_paks_dir = paks_dir
@@ -854,8 +854,8 @@ def main(argv=None):
             break
         if locres_bytes is None:
             if skipped and len(skipped) >= len(candidates):
-                # no es "no esta": es "no pude leer ninguno", y la causa va abajo
-                print("ERROR: no pude leer ningun pak de\n       %s" % paks_dir)
+                # not "missing" but "none could be read"; the reasons are listed below
+                print("ERROR: could not read any pak in\n       %s" % paks_dir)
             else:
                 print("ERROR: Foxhole-CodeStrings.locres not found in any pak under\n"
                       "       %s" % paks_dir)
@@ -948,23 +948,23 @@ def main(argv=None):
     else:
         out_path = os.path.join(install_paks_dir, MOD_PAK_NAME)
 
-    # Si esto no va al juego pero igual cae dentro de .../War/Content/Paks, Unreal lo carga
-    # como un mod instalado, --uninstall no lo borra y despues de un parche tapa los textos
-    # con la version vieja. Es el error facil si el zip se descomprimio ahi adentro.
+    # If this is not meant for the game but still lands inside .../War/Content/Paks, Unreal
+    # loads it as an installed mod, --uninstall does not remove it, and after a game patch it
+    # overrides the strings with the stale version. Easy to hit if the zip was extracted there.
     if (args.out or args.no_install or not install_paks_dir):
         dst_dir = os.path.dirname(os.path.abspath(out_path))
         if looks_like_game_paks(dst_dir) and not args.allow_in_paks:
-            print("ERROR: esa ruta cae dentro de War\\Content\\Paks, asi que Unreal lo carga\n"
-                  "       como un mod instalado, igual que si hubieras corrido la\n"
-                  "       instalacion. Despues de un parche del juego, ese pak viejo tapa\n"
-                  "       los textos hasta que lo regeneres.\n"
-                  "       Escribilo fuera de la carpeta del juego. Si es a proposito, sumá\n"
-                  "       --allow-in-paks.")
+            print("ERROR: that path is inside War\\Content\\Paks, so Unreal will load the\n"
+                  "       pak as an installed mod, exactly as if you had run the install.\n"
+                  "       After a game patch, that stale pak overrides the game strings\n"
+                  "       until you rebuild it.\n"
+                  "       Write it outside the game folder, or pass --allow-in-paks if\n"
+                  "       this is intentional.")
             return 2
 
     out_dir = os.path.dirname(os.path.abspath(out_path)) or "."
     os.makedirs(out_dir, exist_ok=True)
-    # escribir a .tmp y renombrar: si se corta a mitad, el .pak bueno sigue ahi
+    # write to .tmp, then rename: if interrupted halfway, the good .pak survives
     tmp_path = out_path + ".tmp"
     try:
         with open(tmp_path, "wb") as fh:
@@ -978,9 +978,9 @@ def main(argv=None):
                 os.remove(tmp_path)
         except OSError:
             pass
-        print("ERROR: no pude escribir %s (%s)" % (out_path, exc))
-        print("       Cerra Foxhole y volve a intentar; si sigue, corre como "
-              "administrador.")
+        print("ERROR: could not write %s (%s)" % (out_path, exc))
+        print("       Close Foxhole and try again; if it still fails, run as "
+              "administrator.")
         return 3
 
     print("\nBuilt: %s (%d bytes, %d entries, mount %r)"

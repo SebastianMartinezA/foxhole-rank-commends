@@ -3,6 +3,6 @@ __pycache__/
 *.tmp
 *.pak.tmp
 dist/
-# el README documenta comandos que escriben paks y locres adentro del repo
+# the README documents commands that write paks and locres inside the repo
 *.pak
 *.locres

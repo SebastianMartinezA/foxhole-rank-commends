@@ -2,21 +2,21 @@
 setlocal
 cd /d "%~dp0"
 
-rem Desinstalar no necesita Python: Install.ps1 -Uninstall borra el pak del mod.
+rem Uninstalling does not need Python: Install.ps1 -Uninstall deletes the mod pak.
 powershell -NoProfile -ExecutionPolicy Bypass -File "%~dp0Install.ps1" -Uninstall
-if not "%errorlevel%"=="0" goto fallo
+if not "%errorlevel%"=="0" goto fail
 
 echo.
 pause
 exit /b 0
 
-:fallo
+:fail
 echo.
-echo No pude desinstalar automaticamente.
-echo Si instalaste con la version Python:
+echo Could not uninstall automatically.
+echo If you installed with the Python version:
 echo   python foxhole_rank_commends.py --uninstall
 echo.
-echo O borra a mano este archivo:
+echo Or delete this file by hand:
 echo   War\Content\Paks\War-WindowsNoEditor_RankCommends_P.pak
 echo.
 pause
