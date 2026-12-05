@@ -137,8 +137,9 @@ version. The script refuses to write it there unless you pass `--allow-in-paks`.
 
 ## How it works (technical)
 
-- `War-WindowsNoEditor.pak` (UE4 pak version 3) holds a single `.locres` with the game's 2,718
-  text strings.
+- `War-WindowsNoEditor.pak` holds a single `.locres` with the game's text strings. The client has
+  shipped the pak as UE4 pak v3 for years and as v8 since the December 2026 patch (1.68); the
+  reader handles v1-v8. That pak is ~26 GB.
 - The `.locres` is version 2 ("Optimized"): 16-byte magic, `stringTableOffset`, entry count,
   namespaces (`War`, `WarFuzzing`) and a deduplicated string table with refcounts. Key and
   namespace hashes are copied as they are, so the file stays valid with whatever hash variant the
@@ -146,8 +147,8 @@ version. The script refuses to write it there unless you pass `--allow-in-paks`.
 - There are 84 rank strings: `RankNameAbrC01..C21`, `RankNameFullC01..C21` (Colonial) and
   `RankNameAbrW01..W21`, `RankNameFullW01..W21` (Warden).
 - The script rewrites them to `[<name> | <total>+]` and rebuilds the pak with the same mount point
-  (`../../../`), the same format and no compression, matching the reference mods that already work
-  in the game.
+  (`../../../`) and no compression. The mod pak is written as v3: that is what every client-side
+  Foxhole mod in `Paks` uses and what the client mounts, whatever version the game pak itself is.
 
 ## Verification done
 
@@ -166,6 +167,8 @@ version. The script refuses to write it there unless you pass `--allow-in-paks`.
 - The generated `.pak` was read and unpacked with an independent tool (`u4pak`) on top of the
   project's own reader: same path, same payload.
 - Semantic diff: against the client's vanilla `.locres`, exactly 84 values change and nothing else.
+- Run against the real client pak of 1.68.13.0 (25,958,613,229 bytes, pak v8, 26,551 entries): 84
+  rank strings rewritten, 2,728 strings, nothing else touched, mod pak 223,164 bytes.
 - Both installers ran end to end on a test pak and produce the same `.pak` byte for byte, both when
   installing and when reinstalling.
 

@@ -38,7 +38,7 @@ trap {
     Write-Host ('ERROR: ' + $_.Exception.Message) -ForegroundColor Red
     exit 2
 }
-$ModVersion  = '1.3.0'
+$ModVersion  = '1.4.0'
 $ModFileName = 'War-WindowsNoEditor_RankCommends_P.pak'
 $Thresholds  = @(1, 4, 8, 20, 50, 100, 150, 200, 500, 800, 1200, 1800, 2700, 4000,
                  6000, 9000, 13500, 20000, 30000, 40000, 50000)
@@ -315,8 +315,8 @@ function Read-PakFooter {
     if (-not $found) {
         throw 'Not an Unreal Engine .pak (footer magic not found in the last 512 bytes).'
     }
-    if ($found.Version -gt 7) {
-        throw "The pak is v$($found.Version): this installer supports v1-v7 (Foxhole uses v3). If the game changed the format, the mod needs to be updated."
+    if ($found.Version -gt 8) {
+        throw "The pak is v$($found.Version): this installer supports v1-v8. If the game changed the format again, the mod needs an update."
     }
     return $found
 }
@@ -456,11 +456,22 @@ function New-Pak {
     $ow  = New-Object System.IO.BinaryWriter($out)
     $ow.Write($bodyBytes)
     $ow.Write($idxBytes)
+    if ($Version -ge 7) {
+        # v7+ footer starts with the 16-byte encryption key GUID and the
+        # encrypted-index flag, then the magic.
+        $ow.Write((New-Object byte[] 16))
+        $ow.Write([byte]0)
+    }
     $ow.Write([uint32]$PakMagic)
     $ow.Write([int]$Version)
     $ow.Write([long]$indexOffset)
     $ow.Write([long]$idxBytes.Length)
     $ow.Write($idxDigest)
+    if ($Version -ge 8) {
+        # v8+ appends five 32-byte compression method name slots (all zero:
+        # the mod pak stores its single entry uncompressed)
+        $ow.Write((New-Object byte[] 160))
+    }
     $ow.Flush()
 
     $result = $out.ToArray()
@@ -816,8 +827,9 @@ if ($changed -eq 0) {
 Write-Host "Ranks:  $changed strings rewritten" -ForegroundColor DarkGray
 
 $newLocres = ConvertTo-Locres -Locres $locres
-# the mod pak is always v3: it is the format used by the reference Foxhole mods
-# and the one the client mounts; the base pak version does not matter
+# the mod pak is always v3: it is the format used by every other Foxhole mod
+# and the client mounts it regardless of the version of the game pak itself
+# (v8 since the December 2026 patch), which is only read, never written
 $newPak = New-Pak -EntryName $found.Name -Payload $newLocres -Mount $found.Mount -Version 3
 
 # --- verification: re-read the generated pak and compare entry by entry ---

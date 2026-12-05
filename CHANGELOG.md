@@ -1,5 +1,21 @@
 # Changelog
 
+## 1.4.0
+
+Works with the December 2026 client (1.68). That patch changed the game pak from version 3 to
+version 8 and the old build refused to open it.
+
+- The pak reader accepts v1-v8. Version 8 only adds a compression-method table to the footer, so
+  the index does not move and the same reader handles it. v9+ (path hash index, encoded entries) is
+  still rejected with a clear message.
+- Verified against the real game pak of client 1.68.13.0: 25,958,613,229 bytes, pak v8, 26,551
+  entries. It extracts `Foxhole-CodeStrings.locres` (2,728 strings) and rewrites the 84 rank
+  strings; the round-trip check reports nothing else touched.
+- The Python installer now memory-maps the pak instead of reading it into RAM. A 26 GB file does
+  not fit in a bytes object.
+- The generated mod pak is still version 3, the format the client mounts for mods (the reference
+  mods in the same folder are v3 and mount fine on 1.68).
+
 ## 1.3.0
 
 Everything is in English now: README, changelog, code comments and all console output. The

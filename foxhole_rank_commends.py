@@ -30,6 +30,7 @@ recommended route is Install-Mod.bat (PowerShell), which does not need Python.
 
 import argparse
 import hashlib
+import mmap
 import os
 import re
 import shutil
@@ -37,7 +38,7 @@ import struct
 import sys
 import zlib
 
-MOD_VERSION = "1.3.0"
+MOD_VERSION = "1.4.0"
 
 # Check this first: on an old Python the real error would show up much later, with an
 # unhelpful traceback (or worse, the pak would be read as if it were corrupt).
@@ -329,15 +330,16 @@ class Locres:
 
 
 # ----------------------------------------------------------------------------
-# .pak  (read: v1-v7 uncompressed + zlib; write: v3, same shape as the
+# .pak  (read: v1-v8 uncompressed + zlib; write: v3, same shape as the
 #        reference client-side Foxhole mods, verified against a working one)
 #
-# v8+ changes the footer layout (compression methods block) and v10/v11 add
-# the encoded index. Not implemented: such paks are rejected with a clear
+# v8 only changes the footer (it appends the compression method name table),
+# which does not move the index, so the same reader works. v9+ add the path
+# hash index and v10/v11 the encoded entries: those are rejected with a clear
 # message instead of reading the wrong offsets.
 # ----------------------------------------------------------------------------
 
-SUPPORTED_PAK_VERSIONS = range(1, 8)
+SUPPORTED_PAK_VERSIONS = range(1, 9)
 
 
 def pak_read_footer(data):
@@ -359,8 +361,8 @@ def pak_read_footer(data):
     ver, idx_off, idx_size, off = found
     if ver not in SUPPORTED_PAK_VERSIONS:
         raise ValueError(
-            "pak v%d: this script supports v1-v7 (the Foxhole client uses v3). "
-            "If the game changed the format, the mod needs to be updated." % ver)
+            "pak v%d: this script supports v1-v8. If the game changed the "
+            "format again, the mod needs an update." % ver)
     return {
         "version": ver,
         "encrypted": False,
@@ -832,16 +834,27 @@ def main(argv=None):
         skipped = []
         for cand in candidates:
             try:
-                data = open(cand, "rb").read()
-                footer = pak_read_footer(data)
-                if footer.get("encrypted"):
-                    skipped.append((cand, "encrypted index"))
-                    continue
-                mount, entries = pak_read_index(data, footer)
-                match = find_locres_entry(mount, entries)
-                if match is None:
-                    continue
-                locres_bytes = pak_extract(data, footer, match)
+                # mmap, not read(): the Foxhole pak is ~26 GB and does not fit
+                # in a bytes object (and would blow up RAM on 32-bit builds)
+                fh = open(cand, "rb")
+                try:
+                    data = mmap.mmap(fh.fileno(), 0, access=mmap.ACCESS_READ)
+                except (ValueError, OSError):
+                    fh.close()
+                    raise
+                try:
+                    footer = pak_read_footer(data)
+                    if footer.get("encrypted"):
+                        skipped.append((cand, "encrypted index"))
+                        continue
+                    mount, entries = pak_read_index(data, footer)
+                    match = find_locres_entry(mount, entries)
+                    if match is None:
+                        continue
+                    locres_bytes = pak_extract(data, footer, match)
+                finally:
+                    data.close()
+                    fh.close()
             except Exception as exc:
                 # do not swallow this: if the base pak could not be read, say so
                 skipped.append((cand, str(exc) or exc.__class__.__name__))
