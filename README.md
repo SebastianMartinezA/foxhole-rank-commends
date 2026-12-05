@@ -12,10 +12,10 @@ sees its own names with the right number.
 
 ## What it looks like
 
-![Warden nametag in game: [CNRT] 星空无名 ([CSgt | 200+])](docs/warden-rank.png)
+<img src="docs/ranks-in-game.jpg" width="620" alt="Colonial nametag BOT Jeff ([LSgt | 200+]) and Warden nametag [CNRT] 星空无名 ([CSgt | 200+])">
 
-A Warden nametag in the live client (1.68). The rank prefix stays as the game writes it and the
-minimum commends are appended: `CSgt | 200+`.
+Live client (1.68). The rank prefix stays as the game writes it and the minimum commends are
+appended: `LSgt | 200+` on the Colonial side, `CSgt | 200+` on the Warden side.
 
 ## Installation
 
