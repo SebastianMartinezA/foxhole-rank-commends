@@ -10,6 +10,13 @@ commends required to hold it.
 Works for both factions: the game uses separate strings for Warden and Colonial, so each side
 sees its own names with the right number.
 
+## What it looks like
+
+![Warden nametag in game: [CNRT] 星空无名 ([CSgt | 200+])](docs/warden-rank.png)
+
+A Warden nametag in the live client (1.68). The rank prefix stays as the game writes it and the
+minimum commends are appended: `CSgt | 200+`.
+
 ## Installation
 
 1. Close Foxhole.
