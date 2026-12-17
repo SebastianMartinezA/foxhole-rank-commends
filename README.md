@@ -4,7 +4,7 @@ Client-side mod for Foxhole: next to the rank, it shows the minimum number of ac
 commends required to hold it.
 
 ```
-[Lt | 1,800+] PlayerName
+PlayerName (Lt | 1,800+)
 ```
 
 Works for both factions: the game uses separate strings for Warden and Colonial, so each side
@@ -12,10 +12,12 @@ sees its own names with the right number.
 
 ## What it looks like
 
-<img src="docs/ranks-in-game.jpg" width="620" alt="Colonial nametag BOT Jeff ([LSgt | 200+]) and Warden nametag [CNRT] 星空无名 ([CSgt | 200+])">
+<img src="docs/ranks-in-game.jpg" width="620" alt="Colonial nametag [BL] bujaczek2012 ([Pre Prm | 4,000+]) and Warden nametag [CNRT] 星空无名 ([CSgt | 200+])">
 
-Live client (1.68). The rank prefix stays as the game writes it and the minimum commends are
-appended: `LSgt | 200+` on the Colonial side, `CSgt | 200+` on the Warden side.
+Live client (1.68) with v1.4. The game already prints the rank in parentheses after the name,
+so the mod appends the minimum commends inside them: `Pre Prm | 4,000+` on the Colonial side,
+`CSgt | 200+` on the Warden side. v1.5 drops the extra square brackets the screenshot still
+shows, leaving `PlayerName (Lt | 1,800+)`.
 
 ## Installation
 
@@ -64,8 +66,8 @@ Double click `Uninstall.bat`. Or delete `War\Content\Paks\War-WindowsNoEditor_Ra
 | Gen - General | PLM - Polemarch | 40,000 |
 | HAND - The Archon's Hand | SWORD - Sword of Maro | 50,000 |
 
-Every row becomes `[abbreviation | total+]`: Warden 12 reads `[Lt | 1,800+]` and Colonial 12
-reads `[Cen Prm | 1,800+]`.
+Every row becomes `abbreviation | total+`, which the game shows in parentheses after the name:
+Warden 12 reads `(Lt | 1,800+)` and Colonial 12 reads `(Cen Prm | 1,800+)`.
 
 ## Where it shows
 
@@ -153,7 +155,8 @@ version. The script refuses to write it there unless you pass `--allow-in-paks`.
   client uses.
 - There are 84 rank strings: `RankNameAbrC01..C21`, `RankNameFullC01..C21` (Colonial) and
   `RankNameAbrW01..W21`, `RankNameFullW01..W21` (Warden).
-- The script rewrites them to `[<name> | <total>+]` and rebuilds the pak with the same mount point
+- The script rewrites them to `<name> | <total>+` (the nametag already wraps the rank in
+  parentheses, so adding brackets here would render `([Lt | 1,800+])`) and rebuilds the pak with the same mount point
   (`../../../`) and no compression. The mod pak is written as v3: that is what every client-side
   Foxhole mod in `Paks` uses and what the client mounts, whatever version the game pak itself is.
 

@@ -5,7 +5,10 @@
     Rewrites the client's rank strings so that each rank is shown next to the
     minimum cumulative number of commends it requires, for example:
 
-        [Lt | 1,800+]
+        PlayerName (Lt | 1,800+)
+
+    (the client already prints the rank inside parentheses; the rewritten string is
+    'Lt | 1,800+', not bracketed)
 
     How it works
     ------------
@@ -38,7 +41,7 @@ trap {
     Write-Host ('ERROR: ' + $_.Exception.Message) -ForegroundColor Red
     exit 2
 }
-$ModVersion  = '1.4.0'
+$ModVersion  = '1.5.0'
 $ModFileName = 'War-WindowsNoEditor_RankCommends_P.pak'
 $Thresholds  = @(1, 4, 8, 20, 50, 100, 150, 200, 500, 800, 1200, 1800, 2700, 4000,
                  6000, 9000, 13500, 20000, 30000, 40000, 50000)
@@ -805,12 +808,12 @@ foreach ($ns in $locres.Namespaces) {
 
         # clean name: if it already has the [X | N+] format, strip the decoration
         $name = $e.Value
-        $already = [regex]::Match($name, '^\[(.*) \| [0-9,]+\+\]$')
+        $already = [regex]::Match($name, '^\[?(.*) \| [0-9,]+\+\]?$')
         if ($already.Success) { $name = $already.Groups[1].Value }
         if (-not $name) { continue }
 
         $total = ([int]$Thresholds[$idx - 1]).ToString('N0', $Inv)
-        $newValue = '[' + $name + ' | ' + $total + '+]'
+        $newValue = $name + ' | ' + $total + '+'
         # keep the original encoding: UE4 reads a positive length as ANSI
         # (not UTF-8), so only switch to UTF-16 if the new text is not ASCII
         $e.Utf16 = $e.Utf16 -or ($newValue -match '[^\x00-\x7F]')
@@ -904,6 +907,6 @@ Write-Host ''
 Write-Host "INSTALLED: $target" -ForegroundColor Green
 Write-Host (("Size:      {0:N0} bytes" -f $newPak.Length)) -ForegroundColor DarkGray
 Write-Host ''
-Write-Host 'Open Foxhole. Ranks now read like this: [Lt | 1,800+]' -ForegroundColor Green
+Write-Host 'Open Foxhole. Nametags now read like this: PlayerName (Lt | 1,800+)' -ForegroundColor Green
 Write-Host 'To uninstall: double-click Uninstall.bat   (or delete the .pak)' -ForegroundColor DarkGray
 Write-Host ''

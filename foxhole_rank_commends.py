@@ -6,7 +6,11 @@ Foxhole Rank Commends  --  client-side localization mod builder.
 Rewrites the in-game rank strings so the minimum number of commends needed for
 each rank is shown next to the rank itself, e.g.
 
-    [Lt | 1,800+] PlayerName
+    PlayerName (Lt | 1,800+)
+
+The client already wraps the rank in parentheses in the nametag, so the rank
+string itself becomes `Lt | 1,800+`; the older bracketed form rendered as
+`PlayerName ([Lt | 1,800+])`.
 
 How it works
 ------------
@@ -38,7 +42,7 @@ import struct
 import sys
 import zlib
 
-MOD_VERSION = "1.4.0"
+MOD_VERSION = "1.5.0"
 
 # Check this first: on an old Python the real error would show up much later, with an
 # unhelpful traceback (or worse, the pak would be read as if it were corrupt).
@@ -644,8 +648,10 @@ def find_game_pak(explicit_game=None, explicit_pak=None):
 # ----------------------------------------------------------------------------
 
 RANK_KEY_RE = re.compile(r"^RankName(Abr|Full)([CW])(\d{2})$")
-# a value that already carries the mod's own decoration, e.g. "[Lt | 1,800+]"
-DECORATED_RE = re.compile(r"^\[(.*) \| [0-9,]+\+\]$")
+# a value that already carries the mod's own decoration, e.g. "Lt | 1,800+"
+# (the older "[Lt | 1,800+]" form is stripped too, so an already-patched source
+# is cleaned the same way)
+DECORATED_RE = re.compile(r"^\[?(.*) \| [0-9,]+\+\]?$")
 
 
 def build_replacements(locres, style="both"):
@@ -677,7 +683,7 @@ def build_replacements(locres, style="both"):
             name = decorated.group(1)
         if not name:
             continue
-        new = "[%s | %s+]" % (name, format(info["total"], ","))
+        new = "%s | %s+" % (name, format(info["total"], ","))
         changes.append((e, e.value, new, (kind, fac, num, info)))
         seen.add((fac, num, kind))
     return changes, table, seen
@@ -700,7 +706,7 @@ def verify(locres, changes):
         problems.append("round-trip changed entry count")
 
     # 2. every new value has the expected format and the threshold from the table
-    dec = re.compile(r"^\[(.*) \| ([0-9,]+)\+\]$")
+    dec = re.compile(r"^(.*) \| ([0-9,]+)\+$")
     for _e, _old, new, (_kind, _fac, _num, info) in changes:
         m = dec.match(new)
         if not m:
@@ -730,7 +736,7 @@ def cmd_list(args):
     for fac in ("W", "C"):
         print("%s faction" % FACTION_NAME[fac])
         for num, abr, full, total in RANKS[fac]:
-            print("  %2d. [%s | %s+]  %s" % (num, abr, format(total, ","), full))
+            print("  %2d. %s | %s+  %s" % (num, abr, format(total, ","), full))
         print()
     return 0
 
@@ -1001,7 +1007,7 @@ def main(argv=None):
     print("Source: %s" % source_desc)
     if not args.no_install and install_paks_dir and \
             os.path.dirname(os.path.abspath(out_path)) == os.path.abspath(install_paks_dir):
-        print("\nInstalled. Start Foxhole; ranks now read like [Lt | 1,800+].\n"
+        print("\nInstalled. Start Foxhole; nametags now read like PlayerName (Lt | 1,800+).\n"
               "Uninstall: python %s --uninstall   (or delete the .pak)"
               % os.path.basename(__file__))
     return 0

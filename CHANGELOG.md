@@ -1,5 +1,18 @@
 # Changelog
 
+## 1.5.0
+
+The rank now reads in the right place and with the brackets the game already draws.
+
+- The client prints nametags as `[Regiment] PlayerName (Rank)`, with the rank already wrapped in
+  parentheses. The mod was rewriting the rank as `[Lt | 1,800+]`, so the nametag rendered
+  `PlayerName ([Lt | 1,800+])`. The rank string is now `Lt | 1,800+`, which renders
+  `PlayerName (Lt | 1,800+)`.
+- Docs and installer banners showed the example backwards (`[Lt | 1,800+] PlayerName`); they now
+  match the real order. The README screenshot is still from 1.4 and shows the old double brackets.
+- Re-running the installer over an old value (`[Lt | 1,800+]`) strips both the old bracketed form
+  and the new one, so reinstalling is idempotent from either version.
+
 ## 1.4.0
 
 Works with the December 2026 client (1.68). That patch changed the game pak from version 3 to
